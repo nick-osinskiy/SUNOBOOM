@@ -39,6 +39,7 @@ def login(browser, email, password):
 guest = client()
 assert "Запросить доступ" in call(guest, "/login")[2]
 assert call(guest, "/admin/access-requests")[1].endswith("/login")
+assert call(guest, "/admin/access-requests?status=reviewed", headers={"X-Sunoboom-Workspace": "admin"})[1].endswith("/login")
 assert call(guest, "/admin")[1].endswith("/login")
 assert call(guest, "/register")[0] == 404
 assert call(guest, "/access-request", {"email": applicant})[0] in (403, 419)
@@ -65,7 +66,9 @@ assert call(member, "/admin/access-requests")[0] == 403
 assert call(member, "/admin")[0] == 403
 assert call(member, "/admin/main-menu.js")[0] == 403
 assert call(member, "/admin/workspace.css")[0] == 403
-assert call(member, "/admin/access-requests", headers={"X-Sunoboom-Workspace": "admin"})[0] == 403
+for path in ["/admin/access-requests", "/admin/access-requests?status=reviewed"]:
+    code, _, body = call(member, path, headers={"X-Sunoboom-Workspace": "admin"})
+    assert code == 403 and "data-sb-embedded-admin" not in body and applicant not in body
 assert "/admin/main-menu.js" not in call(member, "/SUNOBOOM/")[2]
 assert call(member, "/admin/access-requests/1/review", {
     "_token": token(call(member, "/SUNOBOOM/")[2]), "decision": "approved",

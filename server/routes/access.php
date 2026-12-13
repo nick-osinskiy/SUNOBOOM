@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureAdministrator;
 use App\Support\DecisionMail;
 use App\Support\NewAccessRequestMail;
 use Illuminate\Http\Request;
@@ -99,44 +100,32 @@ Route::match(['GET', 'POST'], '/activate-access/{entry}/{version}', function (Re
     return to_route('login')->with('access_activated', $activated);
 })->whereNumber(['entry', 'version'])->middleware(['signed:relative', 'throttle:12,5,access-activation:'])->name('access.activate');
 
-Route::middleware('auth')->prefix('admin')->group(function (): void {
-    Route::get('/main-menu.js', function (Request $request) {
-        abort_unless($request->user()->is_admin, 403);
-
-        $response = response()->file(resource_path('scripts/admin-menu.js'), [
+Route::middleware(['auth', EnsureAdministrator::class])->prefix('admin')->group(function (): void {
+    Route::get('/main-menu.js', function () {
+        return response()->file(resource_path('scripts/admin-menu.js'), [
             'Content-Type' => 'text/javascript; charset=UTF-8',
             'X-Content-Type-Options' => 'nosniff',
         ]);
-        $response->headers->set('Cache-Control', 'private, no-store');
-        return $response;
     })->name('admin.main-menu-script');
 
-    Route::get('/workspace.css', function (Request $request) {
-        abort_unless($request->user()->is_admin, 403);
-
-        $response = response()->file(resource_path('scripts/admin-workspace.css'), [
+    Route::get('/workspace.css', function () {
+        return response()->file(resource_path('scripts/admin-workspace.css'), [
             'Content-Type' => 'text/css; charset=UTF-8',
             'X-Content-Type-Options' => 'nosniff',
         ]);
-        $response->headers->set('Cache-Control', 'private, no-store');
-        return $response;
     })->name('admin.workspace-style');
 
-    Route::get('/', function (Request $request) {
-        abort_unless($request->user()->is_admin, 403);
-
+    Route::get('/', function () {
         $counts = DB::table('access_requests')
             ->selectRaw('COUNT(*) AS total, COUNT(reviewed_at) AS reviewed')->first();
 
         return response()->view('admin-dashboard', [
             'newCount' => (int) $counts->total - (int) $counts->reviewed,
             'reviewedCount' => (int) $counts->reviewed,
-        ])->header('Cache-Control', 'private, no-store');
+        ]);
     })->name('admin.dashboard');
 
     Route::get('/access-requests', function (Request $request) {
-        abort_unless($request->user()->is_admin, 403);
-
         $inWorkspace = $request->header('X-Sunoboom-Workspace') === 'admin';
         $status = $request->query('status');
         if ($inWorkspace && $status === 'auto') {
@@ -155,11 +144,10 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
 
         $view = $inWorkspace ? 'admin-workspace-requests' : 'admin-requests';
         return response()->view($view, compact('reviewed', 'entries', 'history'))
-            ->header('Vary', 'X-Sunoboom-Workspace')->header('Cache-Control', 'private, no-store');
+            ->header('Vary', 'X-Sunoboom-Workspace');
     })->name('admin.access-requests');
 
     Route::post('/access-requests/{entry}/review', function (Request $request, int $entry) {
-        abort_unless($request->user()->is_admin, 403);
         $data = $request->validate([
             'decision' => ['required', 'in:approved,rejected'],
             'reason' => ['required', 'string', 'max:1000'],
@@ -191,7 +179,6 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
     })->whereNumber('entry')->name('admin.access-requests.review');
 
     Route::post('/access-requests/{entry}/revise', function (Request $request, int $entry) {
-        abort_unless($request->user()->is_admin, 403);
         $data = $request->validate([
             'decision' => ['required', 'in:approved,rejected'],
             'reason' => ['required', 'string', 'max:1000'],
@@ -242,7 +229,6 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
     })->whereNumber('entry')->name('admin.access-requests.revise');
 
     Route::post('/access-requests/{entry}/delete', function (Request $request, int $entry) {
-        abort_unless($request->user()->is_admin, 403);
         $data = $request->validate([
             'confirm' => ['accepted'],
             'tab' => ['required', 'in:new,reviewed'],
@@ -255,7 +241,6 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
     })->whereNumber('entry')->name('admin.access-requests.delete');
 
     Route::post('/access-requests/{entry}/resend', function (Request $request, int $entry) {
-        abort_unless($request->user()->is_admin, 403);
         $data = $request->validate(['version' => ['required', 'integer', 'min:0']]);
         $status = DecisionMail::send($entry, (int) $data['version']);
         return to_route('admin.access-requests', ['status' => 'reviewed'])

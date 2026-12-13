@@ -3,6 +3,14 @@
 (() => {
   'use strict';
 
+  // Back/forward restoration must not revive a previously opened standalone inbox
+  // after logout or a role change. The app shell has its own restoration check.
+  if (location.pathname.startsWith('/admin')) {
+    window.addEventListener('pageshow', event => {
+      if (event.persisted) window.location.reload();
+    });
+  }
+
   const hosts = '[data-sb-vue-sidebar], [data-sb-vue-mobile]';
   const label = 'Панель администратора';
 
