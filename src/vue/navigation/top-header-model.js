@@ -5,7 +5,7 @@ export function normalizeTopHeader(snapshot) {
       typeof snapshot.breadcrumb !== 'string' || snapshot.breadcrumb.length > 160 ||
       typeof snapshot.logoSrc !== 'string' || !snapshot.logoSrc ||
       snapshot.logoSrc.length > 20000 ||
-      typeof snapshot.version !== 'string' || !/^\d+\.\d+$/.test(snapshot.version) ||
+      typeof snapshot.version !== 'string' || !/^\d+\.\d+(?:a\d*)?$/.test(snapshot.version) ||
       typeof snapshot.avatarInitial !== 'string' || snapshot.avatarInitial.length !== 1 ||
       !Number.isSafeInteger(snapshot.unreadCount) || snapshot.unreadCount < 0 ||
       typeof snapshot.noticeOpen !== 'boolean') return null;

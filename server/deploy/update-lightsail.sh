@@ -29,6 +29,10 @@ sudo -n -u www-data php -r '
 sgit merge --ff-only "$sha"
 cd "$base/server"
 sudo -n -u www-data php artisan migrate --force
+# Refresh only the static application snapshot (never the database or .env).
+sudo -n -u www-data env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory \
+    GIT_CONFIG_VALUE_0="$base" bash "$base/server/stage-frontend.sh"
+sudo -n -u www-data chmod -R o-rwx "$base/server/storage/app/frontend"
 sudo -n -u www-data php artisan view:clear
 sudo -n -u www-data php artisan route:clear
 sudo -n systemctl reload php8.3-fpm

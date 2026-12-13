@@ -54,11 +54,16 @@ try {
   const checkVersion = async (position) => {
     await footerVersion.waitFor();
     const number = await footerVersion.textContent();
-    assert.match(number, /^v\d+(?:\.\d+)+$/);
+    assert.equal(number, 'v1.0a');
     assert.ok((await tab.title()).startsWith('SUNOBOOM ' + number.slice(1)));
     assert.equal(await tab.locator('.side-bottom:visible').count(), 0);
     assert.equal(await tab.locator('.top .sb-version-trigger:visible').count(), 0);
     assert.equal(await footerVersion.evaluate((button, selector) => !!button.closest(selector), position), true);
+    if (position === 'aside.side') {
+      const button = await footerVersion.boundingBox();
+      const sidebar = await tab.locator(position).boundingBox();
+      assert.ok(Math.abs(button.x + button.width / 2 - sidebar.x - sidebar.width / 2) < 2);
+    }
   };
   await checkVersion('main.main');
   await tab.setViewportSize({ width: 1280, height: 900 });
@@ -66,6 +71,10 @@ try {
   await footerVersion.click();
   const history = tab.getByRole('dialog', { name: /История версий/i });
   await history.waitFor();
+  await history.getByRole('heading', { name: 'Мажорная версия 1', exact: true }).waitFor();
+  await history.getByRole('heading', { name: 'Мажорная версия 0', exact: true }).waitFor();
+  await history.getByRole('tab', { name: 'Минорные версии', exact: true }).click();
+  await history.getByText('Первый закрытый альфа-выпуск', { exact: false }).waitFor();
   await history.getByRole('button', { name: /Закрыть историю версий/i }).click();
   await tab.locator('aside [data-nav="catalog"]').click();
   await checkVersion('aside.side');

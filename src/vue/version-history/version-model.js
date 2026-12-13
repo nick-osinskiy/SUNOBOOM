@@ -11,7 +11,7 @@ const matches = (value, term) => normalize(value).includes(term);
 export function groupMajorVersions(releases) {
   const grouped = new Map();
   for (const release of releases) {
-    const major = /^(\d+)\.(\d+)$/.exec(String(release?.[0] || ''))?.[1];
+    const major = /^(\d+)\.\d+(?:a\d*)?$/.exec(String(release?.[0] || ''))?.[1];
     if (major === undefined) continue;
     if (!grouped.has(major)) grouped.set(major, []);
     grouped.get(major).push(release);
@@ -53,7 +53,7 @@ export function historyResults(releases, { tab = 'major', size = 'all', search =
     legend: size === 'all'
       ? 'Все минорные обновления в одном списке — от новейших к самым ранним.'
       : size === 'large'
-        ? 'Крупные обновления — новые разделы, инструменты и значимые возможности внутри версии 0.x.'
+        ? 'Крупные обновления — новые разделы, инструменты и значимые возможности внутри каждой ветки.'
         : 'Мелкие обновления — улучшения интерфейса, уточнения, небольшие функции и исправления.'
   };
 }

@@ -7,7 +7,7 @@ html[data-sb-private-version] .app > .main > .sb-top-panel .top .sb-version-trig
 }
 .sb-private-version:hover{color:var(--text);text-decoration:underline;text-underline-offset:3px}
 .sb-private-version:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
-.sb-private-version-desktop{align-self:flex-start;margin-top:auto}
+.sb-private-version-desktop{align-self:center;margin-top:auto}
 .sb-private-version-mobile{display:none;margin:0 auto;min-height:44px}
 @media(max-width:700px){.sb-private-version-mobile{display:block}}
 </style>
@@ -31,7 +31,7 @@ html[data-sb-private-version] .app > .main > .sb-top-panel .top .sb-version-trig
   function mountVersion() {
     const origin = shellRoot.querySelector('.app > .main > .sb-top-panel .top .sb-version-trigger');
     const value = origin?.textContent.trim();
-    if (!value || !/^v\d+(?:\.\d+)+$/.test(value)) return;
+    if (!value || !/^v\d+\.\d+(?:a\d*)?$/.test(value)) return;
     const oldCard = shellRoot.querySelector('.app > .side > .side-bottom');
     const footer = shellRoot.querySelector('.app > .main > .footer');
     if (!oldCard || !footer) return;
@@ -46,7 +46,7 @@ html[data-sb-private-version] .app > .main > .sb-top-panel .top .sb-version-trig
     if (oldCard.nextElementSibling !== desktop) oldCard.after(desktop);
     if (footer.nextElementSibling !== mobile) footer.after(mobile);
     document.documentElement.dataset.sbPrivateVersion = '';
-    const title = document.title.replace(/^SUNOBOOM(?:\s+v?\d+(?:\.\d+)+)?(?=\s|$)/, 'SUNOBOOM ' + value.slice(1));
+    const title = document.title.replace(/^SUNOBOOM(?:\s+v?\d+\.\d+(?:a\d*)?)?(?=\s|$)/, 'SUNOBOOM ' + value.slice(1));
     if (document.title !== title) document.title = title;
   }
 
