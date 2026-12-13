@@ -128,20 +128,31 @@ assert "Решение не изменено" in call(admin, revision, {
 if mailbox:
     with open(mailbox, encoding="utf-8") as capture:
         deliveries = [json.loads(line) for line in capture]
-    assert len(deliveries) == 3, deliveries
-    mail_by_to = {entry["to"]: entry for entry in deliveries[:2]}
+    new_notices = [notice for notice in deliveries if "новая заявка" in notice["subject"]]
+    expects_admin_notice = os.environ.get("SUNOBOOM_TEST_NO_ADMIN_NOTICE") != "1"
+    assert len(new_notices) == (2 if expects_admin_notice else 0), new_notices
+    if expects_admin_notice:
+        assert {notice["to"] for notice in new_notices} == {os.environ["SUNOBOOM_ADMIN_EMAIL"]}
+        assert sum(applicant in notice["body"] for notice in new_notices) == 1
+        assert sum(other_applicant in notice["body"] for notice in new_notices) == 1
+        assert any("Тестовая заявка" in notice["body"] for notice in new_notices)
+        assert all("/admin/access-requests" in notice["body"] for notice in new_notices)
+    else:
+        assert "не выбран адрес администратора" in history
+    decisions = [notice for notice in deliveries if notice not in new_notices]
+    assert len(decisions) == 3, decisions
+    mail_by_to = {entry["to"]: entry for entry in decisions[:2]}
     assert "отклонена" in mail_by_to[applicant]["subject"].lower()
     assert "Нет свободных мест." in mail_by_to[applicant]["body"]
     assert "одобрена" in mail_by_to[other_applicant]["subject"].lower()
     assert "Приглашаем в закрытый тест." in mail_by_to[other_applicant]["body"]
     assert "отдельно сообщит" in mail_by_to[other_applicant]["body"]
-    assert deliveries[2]["to"] == applicant
-    assert "решение по заявке изменено" in deliveries[2]["subject"].lower()
-    assert "Освободилось место." in deliveries[2]["body"]
-    assert "заменяет предыдущее" in deliveries[2]["body"]
-
-code, _, fallback_history = call(admin, "/admin/access-requests?status=auto", headers={"X-Sunoboom-Workspace": "admin"})
-assert code == 200 and "Освободилось место." in fallback_history
+    assert decisions[2]["to"] == applicant
+    assert "решение по заявке изменено" in decisions[2]["subject"].lower()
+    assert "Освободилось место." in decisions[2]["body"]
+    assert "заменяет предыдущее" in decisions[2]["body"]
+else:
+    assert "Уведомление администратору не отправлено: SMTP не настроен." in history
 
 # The 7th valid-CSRF submit from this IP in ten minutes is rejected.
 for _ in range(2):

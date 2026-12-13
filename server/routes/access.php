@@ -1,6 +1,7 @@
 <?php
 
 use App\Support\DecisionMail;
+use App\Support\NewAccessRequestMail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -38,13 +39,18 @@ Route::post('/access-request', function (Request $request) {
     ]);
 
     // One request per address; never disclose whether the email is already known.
-    DB::table('access_requests')->insertOrIgnore([
-        'email' => strtolower($data['email']),
+    $email = strtolower($data['email']);
+    $created = DB::table('access_requests')->insertOrIgnore([
+        'email' => $email,
         'name' => $data['name'] ?? null,
         'message' => $data['message'] ?? null,
         'created_at' => now(),
         'updated_at' => now(),
     ]);
+
+    if ($created === 1) {
+        NewAccessRequestMail::sendForNewAddress($email);
+    }
 
     return to_route('access-request')->with('access_request_sent', true);
 })->middleware('throttle:6,10')->name('access-request.submit');

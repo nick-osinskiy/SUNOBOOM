@@ -17,6 +17,13 @@
         <p>{{ $entry->message }}</p>
       @endif
       <time datetime="{{ str_replace(' ', 'T', $entry->created_at) }}Z">{{ $entry->created_at }} UTC</time>
+      @if (in_array($entry->admin_notice_status, ['failed', 'not_configured', 'no_admin_address'], true))
+        <p class="reason-help">{{ match ($entry->admin_notice_status) {
+          'not_configured' => 'Уведомление администратору не отправлено: SMTP не настроен.',
+          'no_admin_address' => 'Уведомление не отправлено: не выбран адрес администратора.',
+          default => 'Отправка уведомления администратору не подтверждена.',
+        } }}</p>
+      @endif
       @if (!$reviewed)
         <div class="entry-actions">
           <button type="button" data-decision="approved" aria-controls="decision-{{ $entry->id }}" aria-expanded="{{ $isFormOpen && old('decision') === 'approved' ? 'true' : 'false' }}">Одобрить</button>

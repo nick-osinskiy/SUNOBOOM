@@ -2,6 +2,7 @@
 
 return [
     'default' => env('MAIL_MAILER', 'log'),
+    'access_request_notify_address' => env('ACCESS_REQUEST_NOTIFY_EMAIL'),
     'mailers' => [
         'smtp' => [
             'transport' => 'smtp',
