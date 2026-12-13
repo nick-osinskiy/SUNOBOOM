@@ -18,14 +18,14 @@ repo=https://github.com/nick-osinskiy/SUNOBOOM.git
 cert=/etc/letsencrypt/live/sunoboom-test-ip
 certbot=/opt/sunoboom-certbot/bin/certbot
 challenge=/var/www/sunoboom-test-acme
-sudo -v
-sudo apt-get -o DPkg::Lock::Timeout=180 update
-sudo apt-get -o DPkg::Lock::Timeout=180 install -y --no-install-recommends \
+sudo -n true || { echo 'The ubuntu account cannot run sudo -n without a password; no packages were installed.' >&2; exit 1; }
+sudo -n apt-get -o DPkg::Lock::Timeout=180 update
+sudo -n apt-get -o DPkg::Lock::Timeout=180 install -y --no-install-recommends \
   ca-certificates git nginx composer unzip python3-venv php8.3-cli php8.3-fpm \
   php8.3-mbstring php8.3-xml php8.3-curl php8.3-sqlite3
 
 if [[ ! -e $base ]]; then
-  sudo install -d -o "$(id -un)" -g "$(id -gn)" -m 0755 "$base"
+  sudo -n install -d -o "$(id -un)" -g "$(id -gn)" -m 0755 "$base"
 fi
 if [[ ! -d $base/.git ]]; then
   [[ -z $(ls -A "$base") ]] || { echo "$base is not empty; refusing to overwrite it." >&2; exit 1; }
@@ -43,23 +43,23 @@ if [[ ! -e .env ]]; then
 else
   grep -qxF "APP_URL=https://$ip" .env || { echo 'Existing .env has another APP_URL; left untouched.' >&2; exit 1; }
 fi
-sudo chgrp www-data .env
+sudo -n chgrp www-data .env
 chmod 640 .env
 # Keep the database and old data on reruns; recreate only the front-end snapshot.
-sudo chown "$(id -u):$(id -g)" storage
-sudo chmod u+rwx storage
-if [[ -d storage/app ]]; then sudo chown -R "$(id -u):$(id -g)" storage/app; fi
-sudo chown -R www-data:www-data database bootstrap/cache storage/framework storage/logs
-sudo -u www-data touch database/database.sqlite
+sudo -n chown "$(id -u):$(id -g)" storage
+sudo -n chmod u+rwx storage
+if [[ -d storage/app ]]; then sudo -n chown -R "$(id -u):$(id -g)" storage/app; fi
+sudo -n chown -R www-data:www-data database bootstrap/cache storage/framework storage/logs
+sudo -n -u www-data touch database/database.sqlite
 [[ -s "$base/dist/vue/sunoboom-vue.js" && -s "$base/dist/vue/sunoboom-vue.css" ]]
 bash stage-frontend.sh
-sudo chown -R www-data:www-data storage
-sudo chmod -R o-rwx storage bootstrap/cache database
-sudo -u www-data php artisan migrate --force
-sudo systemctl enable --now php8.3-fpm nginx
+sudo -n chown -R www-data:www-data storage
+sudo -n chmod -R o-rwx storage bootstrap/cache database
+sudo -n -u www-data php artisan migrate --force
+sudo -n systemctl enable --now php8.3-fpm nginx
 
-sudo install -d -m 0755 "$challenge"
-sudo tee /etc/nginx/sites-available/sunoboom-test-http >/dev/null <<NGINX
+sudo -n install -d -m 0755 "$challenge"
+sudo -n tee /etc/nginx/sites-available/sunoboom-test-http >/dev/null <<NGINX
 server {
     listen 80;
     server_name $ip;
@@ -67,18 +67,18 @@ server {
     location / { return 301 https://$ip\$request_uri; }
 }
 NGINX
-sudo ln -sfn /etc/nginx/sites-available/sunoboom-test-http /etc/nginx/sites-enabled/sunoboom-test-http
-sudo nginx -t
-sudo systemctl reload nginx
+sudo -n ln -sfn /etc/nginx/sites-available/sunoboom-test-http /etc/nginx/sites-enabled/sunoboom-test-http
+sudo -n nginx -t
+sudo -n systemctl reload nginx
 
 if [[ ! -x $certbot ]]; then
-  sudo python3 -m venv /opt/sunoboom-certbot
-  sudo /opt/sunoboom-certbot/bin/pip install 'certbot>=5.4,<6'
+  sudo -n python3 -m venv /opt/sunoboom-certbot
+  sudo -n /opt/sunoboom-certbot/bin/pip install 'certbot>=5.4,<6'
 fi
-sudo "$certbot" certonly --non-interactive --agree-tos --register-unsafely-without-email --keep-until-expiring \
+sudo -n "$certbot" certonly --non-interactive --agree-tos --register-unsafely-without-email --keep-until-expiring \
   --preferred-profile shortlived --webroot --webroot-path "$challenge" \
   --cert-name sunoboom-test-ip --ip-address "$ip" --deploy-hook 'systemctl reload nginx'
-sudo tee /etc/nginx/sites-available/sunoboom-test-https >/dev/null <<NGINX
+sudo -n tee /etc/nginx/sites-available/sunoboom-test-https >/dev/null <<NGINX
 server {
     listen 443 ssl;
     server_name $ip;
@@ -99,17 +99,17 @@ server {
     location ~ \.php$ { return 404; }
 }
 NGINX
-sudo ln -sfn /etc/nginx/sites-available/sunoboom-test-https /etc/nginx/sites-enabled/sunoboom-test-https
-if ! sudo nginx -t; then sudo unlink /etc/nginx/sites-enabled/sunoboom-test-https; exit 1; fi
-sudo systemctl reload nginx
-sudo tee /etc/systemd/system/sunoboom-cert-renew.service >/dev/null <<'UNIT'
+sudo -n ln -sfn /etc/nginx/sites-available/sunoboom-test-https /etc/nginx/sites-enabled/sunoboom-test-https
+if ! sudo -n nginx -t; then sudo -n unlink /etc/nginx/sites-enabled/sunoboom-test-https; exit 1; fi
+sudo -n systemctl reload nginx
+sudo -n tee /etc/systemd/system/sunoboom-cert-renew.service >/dev/null <<'UNIT'
 [Unit]
 Description=Renew the SUNOBOOM Test IP certificate
 [Service]
 Type=oneshot
 ExecStart=/opt/sunoboom-certbot/bin/certbot renew --quiet --cert-name sunoboom-test-ip
 UNIT
-sudo tee /etc/systemd/system/sunoboom-cert-renew.timer >/dev/null <<'UNIT'
+sudo -n tee /etc/systemd/system/sunoboom-cert-renew.timer >/dev/null <<'UNIT'
 [Unit]
 Description=Check the SUNOBOOM certificate twice a day
 [Timer]
@@ -119,13 +119,13 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 UNIT
-sudo systemctl daemon-reload
-sudo systemctl enable --now sunoboom-cert-renew.timer
+sudo -n systemctl daemon-reload
+sudo -n systemctl enable --now sunoboom-cert-renew.timer
 
 curl_https() { curl --noproxy '*' --fail --silent --show-error --connect-to "$ip:443:127.0.0.1:443" "$@"; }
 curl_https "https://$ip/login" | grep -F 'Запросить доступ'
 curl_https "https://$ip/access-request" | grep -F 'Отправить заявку'
-curl_https "https://$ip/brand/logo.png" | sudo cmp - storage/app/frontend/brand-logo.png
+curl_https "https://$ip/brand/logo.png" | sudo -n cmp - storage/app/frontend/brand-logo.png
 [[ $(curl_https -o /dev/null -w '%{http_code}' "https://$ip/SUNOBOOM/") == 302 ]]
 echo "SUNOBOOM READY: https://$ip/login"
 echo 'If it does not open from your computer, check TCP 443 (HTTPS) in Lightsail Networking.'
