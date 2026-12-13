@@ -138,7 +138,7 @@
     const form = event.target;
     if (!workspace?.contains(form)) return;
     const action = new URL(form.action, location.origin);
-    if (action.origin !== location.origin || !/^\/admin\/access-requests\/\d+\/(review|revise|resend)$/.test(action.pathname)) return;
+    if (action.origin !== location.origin || !/^\/admin\/access-requests\/\d+\/(review|revise|resend|delete)$/.test(action.pathname)) return;
     event.preventDefault();
     if (submitting) return;
     const submitter = event.submitter;

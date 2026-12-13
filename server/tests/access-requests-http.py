@@ -154,9 +154,30 @@ if mailbox:
 else:
     assert "Уведомление администратору не отправлено: SMTP не настроен." in history
 
+delete = entries[applicant].replace('/review', '/delete')
+assert call(member, delete, {"_token": token(call(member, "/SUNOBOOM/")[2]),
+                            "confirm": "1", "tab": "reviewed"})[0] == 403
+assert call(admin, delete, {"confirm": "1", "tab": "reviewed"})[0] in (403, 419)
+reviewed_url = "/admin/access-requests?status=reviewed"
+headers = {"X-Sunoboom-Workspace": "admin", "Referer": origin + reviewed_url}
+assert "Подтверди удаление заявки." in call(admin, delete, {
+    "_token": csrf_admin, "tab": "reviewed",
+}, headers)[2]
+assert applicant in call(admin, reviewed_url)[2]
+code, url, remaining = call(admin, delete, {
+    "_token": csrf_admin, "confirm": "1", "tab": "reviewed",
+}, headers)
+assert code == 200 and url.endswith(reviewed_url) and "Заявка удалена из базы." in remaining
+assert "data-sb-embedded-admin" in remaining and applicant not in remaining and other_applicant in remaining
+assert call(admin, revision, {
+    "_token": csrf_admin, "version": 2, "decision": "rejected", "reason": "Удалённая заявка.",
+})[0] == 404
+assert call(guest, "/access-request", {"_token": csrf, "email": applicant, "message": "Новая после удаления."})[0] == 200
+assert "Новая после удаления." in call(admin, "/admin/access-requests")[2]
+
 # The 7th valid-CSRF submit from this IP in ten minutes is rejected.
-for _ in range(2):
+for _ in range(1):
     code, _, _ = call(guest, "/access-request", {"_token": csrf, "email": applicant})
     assert code == 200
 assert call(guest, "/access-request", {"_token": csrf, "email": applicant})[0] == 429
-print("OK: submission, validation, deduplication, CSRF, throttling, admin-only approval and rejection, no automatic account")
+print("OK: submission, validation, deduplication, CSRF, throttling, admin-only approval and rejection, deletion with confirmation, no automatic account")

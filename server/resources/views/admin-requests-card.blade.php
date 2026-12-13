@@ -64,6 +64,16 @@
           </details>
         @endif
       @endif
+      <details class="decision-history">
+        <summary>Удалить заявку</summary>
+        <form method="post" action="{{ route('admin.access-requests.delete', ['entry' => $entry->id], absolute: false) }}">
+          @csrf
+          <input type="hidden" name="tab" value="{{ $reviewed ? 'reviewed' : 'new' }}">
+          <p>Заявка и история её решений будут удалены. Аккаунт пользователя и уже отправленные письма не изменятся.</p>
+          <p><label class="delete-confirm"><input type="checkbox" name="confirm" value="1" required> Подтверждаю удаление</label></p>
+          <button class="reject" type="submit">Удалить из базы</button>
+        </form>
+      </details>
     </article>
   @empty
     <p>{{ $reviewed ? 'Рассмотренных заявок пока нет.' : 'Новых заявок пока нет.' }}</p>

@@ -43,7 +43,17 @@ try {
   assert.equal((await get('/.env')).status(), 404);
   const noToken = await tab.request.post(origin + '/logout', { maxRedirects: 0 });
   assert.ok([403, 419].includes(noToken.status()));
-  await tab.getByRole('button', { name: 'Выйти', exact: true }).click();
+  // A network or server failure must not make the logout button disappear.
+  const logout = tab.getByRole('button', { name: 'Выйти', exact: true });
+  await tab.route(origin + '/logout', route => route.fulfill({ status: 503 }));
+  await logout.click();
+  await tab.getByRole('alert').filter({ hasText: 'Выход не подтверждён' }).waitFor();
+  assert.equal(await logout.isEnabled(), true);
+  assert.equal((await get(js)).status(), 200);
+  await tab.unroute(origin + '/logout');
+  const accepted = tab.waitForResponse(response => response.url() === origin + '/logout');
+  await logout.click();
+  assert.equal((await accepted).status(), 204);
   await tab.waitForURL(new RegExp('/login$'));
   assert.equal(redirectPath(await get(js)), '/login');
   await login(secondEmail, secondPassword);

@@ -27,3 +27,6 @@ html[data-sb-admin-section] .mobile-nav button.active:not([data-sb-admin-menu]){
 .sb-admin-workspace .decision.approved{color:var(--green,#58a273);font-weight:750}
 .sb-admin-workspace .decision.rejected{color:var(--red,#df718f);font-weight:750}
 .sb-admin-workspace :is(.success,[role="alert"]){padding:10px 12px;border:1px solid var(--stroke);border-radius:10px;background:var(--panel2)}
+
+.sb-admin-workspace .delete-confirm{display:flex;align-items:center;gap:8px;cursor:pointer}
+.sb-admin-workspace .delete-confirm input[type="checkbox"]{width:18px;height:18px;min-height:0;margin:0;padding:0;flex:none}

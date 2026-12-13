@@ -38,6 +38,8 @@
   .decision-form .entry-actions{margin-top:14px}
   .decision-form select{width:100%;min-height:44px;padding:8px 12px;color:inherit;border:1px solid #715d78;background:#15101f;border-radius:11px;font:inherit}
   .decision-history{margin:14px 0 0;padding-left:12px;border-left:2px solid #715d78}
+  .delete-confirm{display:flex;align-items:center;gap:8px;cursor:pointer}
+  .delete-confirm input[type="checkbox"]{width:18px;height:18px;min-height:0;margin:0;padding:0;flex:none}
   .decision-history summary{cursor:pointer;color:#ffc1e1}
   .admin-header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid #4b3653}
   .admin-header .brand-logo{width:170px}

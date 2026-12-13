@@ -45,7 +45,8 @@ Route::post('/logout', function (Request $request) {
     Auth::logout();
     $request->session()->invalidate();
     $request->session()->regenerateToken();
-    return redirect()->route('login');
+    return ($request->expectsJson() ? response()->noContent() : redirect()->route('login', status: 303))
+        ->header('Cache-Control', 'private, no-store');
 })->middleware('auth')->name('logout');
 
 Route::get('/SUNOBOOM/{asset?}', function (Request $request, ?string $asset = null) {

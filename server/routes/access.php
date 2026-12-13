@@ -196,6 +196,19 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
         return $history->with('admin_status', 'Решение изменено. '.DecisionMail::statusText($status));
     })->whereNumber('entry')->name('admin.access-requests.revise');
 
+    Route::post('/access-requests/{entry}/delete', function (Request $request, int $entry) {
+        abort_unless($request->user()->is_admin, 403);
+        $data = $request->validate([
+            'confirm' => ['accepted'],
+            'tab' => ['required', 'in:new,reviewed'],
+        ], ['confirm.accepted' => 'Подтверди удаление заявки.']);
+
+        // The foreign key deletes decision history with this row; no account is affected.
+        $deleted = DB::table('access_requests')->where('id', $entry)->delete();
+        return to_route('admin.access-requests', $data['tab'] === 'reviewed' ? ['status' => 'reviewed'] : [])
+            ->with('admin_status', $deleted ? 'Заявка удалена из базы.' : 'Заявка уже удалена.');
+    })->whereNumber('entry')->name('admin.access-requests.delete');
+
     Route::post('/access-requests/{entry}/resend', function (Request $request, int $entry) {
         abort_unless($request->user()->is_admin, 403);
         $data = $request->validate(['version' => ['required', 'integer', 'min:0']]);
