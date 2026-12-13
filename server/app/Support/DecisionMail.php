@@ -41,7 +41,8 @@ final class DecisionMail
         }
         $body = ($approved ? 'Твоя заявка на доступ к SUNOBOOM одобрена.' : 'Твоя заявка на доступ к SUNOBOOM отклонена.')
             .($version > 1 ? ' Это решение заменяет предыдущее.' : '')
-            ."\n\nПричина: ".$row->decision_reason;
+            ."\n\nНомер заявки: ".$row->public_number
+            ."\nПричина: ".$row->decision_reason;
         if ($approved && $row->requested_password_hash !== null) {
             $link = rtrim((string) config('app.url'), '/').URL::temporarySignedRoute('access.activate', now()->addDays(7), [
                 'entry' => $id, 'version' => $version,

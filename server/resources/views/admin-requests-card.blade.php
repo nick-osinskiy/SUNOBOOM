@@ -30,7 +30,7 @@
         @endphp
         <tbody class="entry" data-request-entry>
           <tr>
-            <th scope="row"><strong>{{ $entry->name ?: 'Заявка #'.$entry->id }}</strong><p class="sb-request-email">{{ $entry->email }}</p></th>
+            <th scope="row"><strong>Заявка №{{ $entry->public_number }}</strong>@if ($entry->name)<p>{{ $entry->name }}</p>@endif<p class="sb-request-email">{{ $entry->email }}</p></th>
             <td class="sb-request-date"><time datetime="{{ str_replace(' ', 'T', $entry->created_at) }}Z">{{ $entry->created_at }}</time></td>
             <td><span class="decision {{ $entry->decision }}">{{ $reviewed ? match ($entry->decision) {
               'approved' => 'Одобрена', 'rejected' => 'Отклонена', default => 'Рассмотрена',

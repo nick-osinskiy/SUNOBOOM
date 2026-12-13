@@ -54,7 +54,7 @@ try {
   const checkVersion = async (position) => {
     await footerVersion.waitFor();
     const number = await footerVersion.textContent();
-    assert.equal(number, 'v1.0a');
+    assert.equal(number, 'v1.1a');
     assert.ok((await tab.title()).startsWith('SUNOBOOM ' + number.slice(1)));
     assert.equal(await tab.locator('.side-bottom:visible').count(), 0);
     assert.equal(await tab.locator('.top .sb-version-trigger:visible').count(), 0);
@@ -75,6 +75,7 @@ try {
   await history.getByRole('heading', { name: 'Мажорная версия 0', exact: true }).waitFor();
   await history.getByRole('tab', { name: 'Минорные версии', exact: true }).click();
   await history.getByText('Первый закрытый альфа-выпуск', { exact: false }).waitFor();
+  await history.getByText('Случайные уникальные пятизначные номера заявок', { exact: false }).waitFor();
   await history.getByRole('button', { name: /Закрыть историю версий/i }).click();
   await tab.locator('aside [data-nav="catalog"]').click();
   await checkVersion('aside.side');

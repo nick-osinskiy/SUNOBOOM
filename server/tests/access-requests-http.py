@@ -96,9 +96,12 @@ assert 'data-decision="approved"' in inbox and 'data-decision="rejected"' in inb
 assert 'name="reason"' in inbox and 'Подтвердить и отправить' in inbox
 assert '<section class="decision-form"' in inbox and '<dialog' not in inbox and 'showModal' not in inbox
 entries = {}
+numbers = {}
 for html in re.findall(r'<tbody class="entry" data-request-entry>(.*?)</tbody>', inbox, flags=re.S):
     address = re.search(r'<p class="sb-request-email">([^<]+@[^<]+)</p>', html).group(1)
+    numbers[address] = re.search(r'Заявка №([1-9][0-9]{4})</strong>', html).group(1)
     entries[address] = re.search(r'action="(/admin/access-requests/\d+/review)"', html).group(1)
+assert len(set(numbers.values())) == 2
 assert call(admin, entries[applicant], {"decision": "rejected"})[0] in (403, 419)
 assert "Укажи причину решения." in call(admin, entries[applicant], {
     "_token": token(inbox), "decision": "rejected", "reason": " ",
@@ -109,6 +112,7 @@ code, _, new = call(admin, entries[other_applicant], {"_token": token(new), "dec
 assert code == 200 and other_applicant not in new and "Заявка одобрена." in new
 code, _, history = call(admin, "/admin/access-requests?status=reviewed")
 assert code == 200 and history.count(f'<p class="sb-request-email">{applicant}</p>') == 1 and history.count(f'<p class="sb-request-email">{other_applicant}</p>') == 1
+assert all(f"Заявка №{number}" in history for number in numbers.values())
 assert "Отклонена" in history and "Одобрена" in history
 assert "Нет свободных мест." in history and "Приглашаем в закрытый тест." in history
 mailbox = os.environ.get("SUNOBOOM_TEST_MAILBOX")
@@ -144,6 +148,7 @@ if mailbox:
         assert sum(other_applicant in notice["body"] for notice in new_notices) == 1
         assert any("Тестовая заявка" in notice["body"] for notice in new_notices)
         assert all("/admin/access-requests" in notice["body"] for notice in new_notices)
+        assert all(any(f"Номер заявки: {number}" in notice["body"] for notice in new_notices) for number in numbers.values())
     else:
         assert "не выбран адрес администратора" in history
     decisions = [notice for notice in deliveries if notice not in new_notices]
@@ -155,6 +160,7 @@ if mailbox:
     assert "Приглашаем в закрытый тест." in mail_by_to[other_applicant]["body"]
     approved_body = mail_by_to[other_applicant]["body"]
     assert "активировать аккаунт" in approved_body
+    assert f"Номер заявки: {numbers[other_applicant]}" in approved_body
     assert not any(secret in notice["body"] or secret in notice["subject"]
                    for secret in [application_password, other_password] for notice in deliveries)
     activation = urlsplit(re.search(r"^https?://[^ ]+", approved_body, re.M).group(0).splitlines()[0])
@@ -196,7 +202,10 @@ assert call(admin, revision, {
     "_token": csrf_admin, "version": 2, "decision": "rejected", "reason": "Удалённая заявка.",
 })[0] == 404
 assert call(guest, "/access-request", {"_token": csrf, "email": applicant, "password": application_password, "message": "Новая после удаления."})[0] == 200
-assert "Новая после удаления." in call(admin, "/admin/access-requests")[2]
+renumbered_inbox = call(admin, "/admin/access-requests")[2]
+assert "Новая после удаления." in renumbered_inbox
+new_number = re.search(r'Заявка №([1-9][0-9]{4})</strong>', renumbered_inbox).group(1)
+assert new_number not in numbers.values()
 
 # The 7th valid-CSRF submit from this IP in ten minutes is rejected.
 for _ in range(1):

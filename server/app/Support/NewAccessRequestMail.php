@@ -19,6 +19,7 @@ final class NewAccessRequestMail
         if ($recipient !== null) {
             $url = rtrim((string) config('app.url'), '/').route('admin.access-requests', absolute: false);
             $body = "В SUNOBOOM поступила новая заявка на доступ.\n\n"
+                ."Номер заявки: {$entry->public_number}\n"
                 ."Почта заявителя: {$entry->email}\n"
                 .($entry->name !== null ? "Имя: {$entry->name}\n" : '')
                 .($entry->message !== null ? "\nСообщение заявителя:\n{$entry->message}\n" : '')

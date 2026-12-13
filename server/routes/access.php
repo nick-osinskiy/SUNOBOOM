@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureAdministrator;
+use App\Support\AccessRequestNumbers;
 use App\Support\DecisionMail;
 use App\Support\NewAccessRequestMail;
 use Illuminate\Http\Request;
@@ -49,13 +50,23 @@ Route::post('/access-request', function (Request $request) {
 
     // One request per address; never disclose whether the email is already known.
     $email = strtolower($data['email']);
-    $created = DB::table('access_requests')->insertOrIgnore([
-        'email' => $email,
-        'requested_password_hash' => Hash::make($data['password']),
-        'message' => $data['message'] ?? null,
-        'created_at' => now(),
-        'updated_at' => now(),
-    ]);
+    $hash = Hash::make($data['password']);
+    $created = DB::transaction(function () use ($email, $hash, $data): int {
+        $number = AccessRequestNumbers::reserve();
+        $created = DB::table('access_requests')->insertOrIgnore([
+            'email' => $email,
+            'public_number' => $number,
+            'requested_password_hash' => $hash,
+            'message' => $data['message'] ?? null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        if ($created !== 1) {
+            // An address that already has a request must not consume a second number.
+            DB::table('access_request_numbers')->where('number', $number)->delete();
+        }
+        return $created;
+    }, 3);
 
     if ($created === 1) {
         NewAccessRequestMail::sendForNewAddress($email);
