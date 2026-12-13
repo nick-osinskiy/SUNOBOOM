@@ -71,3 +71,7 @@ html[data-sb-admin-section] .mobile-nav button.active:not([data-sb-admin-menu]){
 .sb-grant-role .delete-confirm{display:flex;align-items:center;gap:8px;margin:12px 0}
 .sb-grant-role .delete-confirm input{width:18px;height:18px;min-height:0;flex:none}
 .sb-grant-role button{width:auto;min-height:44px;border:0;border-radius:9px;padding:8px 14px;background:var(--pink,#fa70b0);color:#230c20;font:inherit;font-weight:750;cursor:pointer}
+
+.sb-approved-users tbody > tr{border-top:1px solid var(--stroke,#52405e)}
+.sb-approved-users th[scope="row"]{overflow-wrap:anywhere}
+.sb-approved-users td:nth-child(2){white-space:nowrap}

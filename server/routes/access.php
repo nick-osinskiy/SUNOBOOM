@@ -143,9 +143,23 @@ Route::middleware(['auth', EnsureAdministrator::class])->prefix('admin')->group(
         $inWorkspace = $request->header('X-Sunoboom-Workspace') === 'admin';
         $view = $inWorkspace ? 'admin-workspace-requests' : 'admin-requests';
         $managingUsers = $request->query('section') === 'users';
+        $showApproved = $request->query('section') === 'approved-users';
+        if ($showApproved) {
+            $approvedUsers = DB::table('access_requests as application')
+                ->leftJoin('users', 'users.email', '=', 'application.email')
+                ->where('application.decision', 'approved')
+                ->whereNotNull('application.reviewed_at')
+                ->select('application.email', 'application.name', 'application.public_number')
+                ->selectRaw('CASE WHEN users.id IS NULL THEN 0 ELSE 1 END AS has_account')
+                ->selectRaw('CASE WHEN application.requested_password_hash IS NULL THEN 0 ELSE 1 END AS can_activate')
+                ->orderByDesc('application.reviewed_at')->orderByDesc('application.id')
+                ->paginate(20)->appends(['section' => 'approved-users']);
+            return response()->view($view, compact('managingUsers', 'showApproved', 'approvedUsers'))
+                ->header('Vary', 'X-Sunoboom-Workspace');
+        }
         if ($managingUsers) {
             abort_unless($request->user()->is_owner, 403);
-            return response()->view($view, compact('managingUsers'))->header('Vary', 'X-Sunoboom-Workspace');
+            return response()->view($view, compact('managingUsers', 'showApproved'))->header('Vary', 'X-Sunoboom-Workspace');
         }
         $status = $request->query('status');
         if ($inWorkspace && $status === 'auto') {
@@ -165,7 +179,7 @@ Route::middleware(['auth', EnsureAdministrator::class])->prefix('admin')->group(
             ->whereIn('access_request_id', $entries->getCollection()->pluck('id'))
             ->orderByDesc('id')->get()->groupBy('access_request_id') : collect();
 
-        return response()->view($view, compact('reviewed', 'entries', 'history', 'filters', 'managingUsers'))
+        return response()->view($view, compact('reviewed', 'entries', 'history', 'filters', 'managingUsers', 'showApproved'))
             ->header('Vary', 'X-Sunoboom-Workspace');
     })->name('admin.access-requests');
 

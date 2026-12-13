@@ -64,6 +64,9 @@ member = client()
 assert "/SUNOBOOM" in login(member, os.environ["SUNOBOOM_TEST_EMAIL"], os.environ["SUNOBOOM_TEST_PASSWORD"])[1]
 assert call(member, "/admin/access-requests")[0] == 403
 assert call(member, "/admin")[0] == 403
+approved_url = "/admin/access-requests?section=approved-users"
+assert call(guest, approved_url)[1].endswith("/login")
+assert call(member, approved_url)[0] == 403
 assert call(member, "/admin/main-menu.js")[0] == 403
 assert call(member, "/admin/workspace.css")[0] == 403
 for path in ["/admin/access-requests", "/admin/access-requests?status=reviewed"]:
@@ -86,6 +89,9 @@ assert call(admin, "/admin/main-menu.js")[0] == 200
 code, _, embedded = call(admin, "/admin/access-requests?status=auto", headers={"X-Sunoboom-Workspace": "admin"})
 assert code == 200 and "data-sb-embedded-admin" in embedded and "<!doctype" not in embedded.lower()
 assert applicant in embedded and other_applicant in embedded
+empty_approved = call(admin, approved_url, headers={"X-Sunoboom-Workspace": "admin"})[2]
+assert "Одобренных пользователей пока нет." in empty_approved
+assert applicant not in empty_approved and other_applicant not in empty_approved
 assert '<table class="sb-request-table"' in embedded and 'title="Удалить заявку"' in embedded
 code, _, inbox = call(admin, "/admin/access-requests")
 assert "<!doctype html>" in inbox and "data-sb-embedded-admin" not in inbox
@@ -141,6 +147,11 @@ code, _, new = call(admin, entries[applicant], {"_token": token(inbox), "decisio
 assert code == 200 and applicant not in new and "Заявка отклонена. Аккаунт не создан." in new
 code, _, new = call(admin, entries[other_applicant], {"_token": token(new), "decision": "approved", "reason": "Приглашаем в закрытый тест."})
 assert code == 200 and other_applicant not in new and "Заявка одобрена." in new
+code, _, approved_page = call(admin, approved_url, headers={"X-Sunoboom-Workspace": "admin"})
+assert code == 200 and 'aria-label="Одобренные пользователи"' in approved_page
+assert "Ожидает активации" in approved_page and f"№{numbers[other_applicant]}" in approved_page
+assert other_applicant in approved_page and applicant not in approved_page
+assert note_text not in approved_page and other_password not in approved_page
 code, _, history = call(admin, "/admin/access-requests?status=reviewed")
 assert code == 200 and history.count(f'<p class="sb-request-email">{applicant}</p>') == 1 and history.count(f'<p class="sb-request-email">{other_applicant}</p>') == 1
 assert all(f"Заявка №{number}" in history for number in numbers.values())
@@ -215,6 +226,8 @@ if mailbox:
     authenticated = client()
     assert "/SUNOBOOM" in login(authenticated, other_applicant, other_password)[1]
     assert call(authenticated, "/admin")[0] == 403
+    after_activation = call(admin, approved_url)[2]
+    assert other_applicant in after_activation and 'class="decision approved">Создан' in after_activation
     assert decisions[2]["to"] == applicant
     assert "решение по заявке изменено" in decisions[2]["subject"].lower()
     assert "Освободилось место." in decisions[2]["body"]
@@ -279,7 +292,8 @@ code, final_url, granted = call(admin, grant_url, {
 }, workspace_headers)
 assert code == 200 and final_url.endswith(roles_url) and "Права администратора выданы." in granted
 code, _, new_admin_requests = call(member, "/admin/access-requests")
-assert code == 200 and "Заявки на доступ" in new_admin_requests and "Разделы панели администратора" not in new_admin_requests
+assert code == 200 and "Заявки на доступ" in new_admin_requests and "section=users" not in new_admin_requests
+assert call(member, approved_url)[0] == 200
 assert call(member, roles_url)[0] == 403
 assert call(member, grant_url, {
     "_token": token(new_admin_requests), "email": "nonexistent-admin@example.invalid", "confirm": "1",
