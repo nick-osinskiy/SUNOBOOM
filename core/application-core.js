@@ -201,5 +201,12 @@
  }
  root.SUNOBOOM_CORE_FACTORY=Object.freeze({createKernel,createWorkspace,createJsonRepository,createMediaRepository,keys:KEYS});
  let storage,indexedDB;try{storage=root.localStorage;}catch{}try{indexedDB=root.indexedDB;}catch{}
+ // The private server supplies a stable namespace to avoid mixing accounts in the UI.
+ const scope=root.SUNOBOOM_STORAGE_SCOPE;
+ if(typeof scope==='string'&&/^[a-f0-9]{32}$/.test(scope)){
+  const browserStorage=storage,browserMedia=indexedDB,prefix='sunoboom:'+scope+':';
+  if(browserStorage)storage={getItem:key=>browserStorage.getItem(prefix+key),setItem:(key,value)=>browserStorage.setItem(prefix+key,value)};
+  if(browserMedia)indexedDB={open:(name,version)=>browserMedia.open(prefix+name,version)};
+ }
  root.SUNOBOOM_CORE=createKernel({storage,indexedDB});
 })(globalThis);

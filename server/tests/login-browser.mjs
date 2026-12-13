@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+const origin = process.env.SUNOBOOM_TEST_URL;
+const email = process.env.SUNOBOOM_TEST_EMAIL;
+const password = process.env.SUNOBOOM_TEST_PASSWORD;
+const secondEmail = process.env.SUNOBOOM_TEST_SECOND_EMAIL;
+const secondPassword = process.env.SUNOBOOM_TEST_SECOND_PASSWORD;
+assert(origin && email && password && secondEmail && secondPassword, 'Set SUNOBOOM_TEST_* for two test accounts.');
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+try {
+  const tab = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
+  const app = '/SUNOBOOM/';
+  const js = app + 'core/application-core.js';
+  const get = (path) => tab.request.get(origin + path, { maxRedirects: 0 });
+  const redirectPath = (response) => new URL(response.headers().location, origin).pathname;
+  for (const path of [app, app + 'index.html', js]) {
+    const response = await get(path);
+    assert.equal(response.status(), 302);
+    assert.equal(redirectPath(response), '/login');
+  }
+  const login = async (address, pass) => {
+    await tab.getByLabel('Электронная почта').fill(address);
+    await tab.getByLabel('Пароль').fill(pass);
+    await tab.getByRole('button', { name: 'Войти', exact: true }).click();
+  };
+  await tab.goto(origin + app);
+  assert.equal(new URL(tab.url()).pathname, '/login');
+  assert.equal(await tab.getByRole('link', { name: /регистр/i }).count(), 0);
+  assert.equal((await get('/register')).status(), 404);
+  await login(email, 'incorrect-password-test');
+  await tab.getByRole('alert').filter({ hasText: 'Не удалось войти' }).waitFor();
+  await login(email, password);
+  await tab.waitForURL(/\/SUNOBOOM(?:\/|#|$)/);
+  await tab.waitForFunction(() => !!window.SUNOBOOM_CORE?.workspace);
+  assert.match(await tab.title(), /SUNOBOOM/);
+  const firstScope = await tab.evaluate(() => window.SUNOBOOM_STORAGE_SCOPE);
+  assert.match(firstScope, /^[a-f0-9]{32}$/);
+  const asset = await get(js);
+  assert.equal(asset.status(), 200);
+  assert.match(asset.headers()['content-type'], /javascript/);
+  assert.match(asset.headers()['cache-control'], /no-store/);
+  assert.equal((await get('/.env')).status(), 404);
+  const noToken = await tab.request.post(origin + '/logout', { maxRedirects: 0 });
+  assert.ok([403, 419].includes(noToken.status()));
+  await tab.getByRole('button', { name: 'Выйти', exact: true }).click();
+  await tab.waitForURL(new RegExp('/login$'));
+  assert.equal(redirectPath(await get(js)), '/login');
+  await login(secondEmail, secondPassword);
+  await tab.waitForURL(/\/SUNOBOOM(?:\/|#|$)/);
+  assert.notEqual(await tab.evaluate(() => window.SUNOBOOM_STORAGE_SCOPE), firstScope);
+  console.log('OK: protected app/assets, no registration, login errors, CSRF, logout, and separate browser storage');
+} finally {
+  await browser.close();
+}
