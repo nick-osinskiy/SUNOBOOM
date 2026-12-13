@@ -145,16 +145,16 @@ Route::middleware(['auth', EnsureAdministrator::class])->prefix('admin')->group(
         $managingUsers = $request->query('section') === 'users';
         $showApproved = $request->query('section') === 'approved-users';
         if ($showApproved) {
-            $approvedUsers = DB::table('access_requests as application')
-                ->leftJoin('users', 'users.email', '=', 'application.email')
-                ->where('application.decision', 'approved')
-                ->whereNotNull('application.reviewed_at')
-                ->select('application.email', 'application.name', 'application.public_number')
-                ->selectRaw('CASE WHEN users.id IS NULL THEN 0 ELSE 1 END AS has_account')
-                ->selectRaw('CASE WHEN application.requested_password_hash IS NULL THEN 0 ELSE 1 END AS can_activate')
-                ->orderByDesc('application.reviewed_at')->orderByDesc('application.id')
-                ->paginate(20)->appends(['section' => 'approved-users']);
-            return response()->view($view, compact('managingUsers', 'showApproved', 'approvedUsers'))
+            $approvedFilters = AccessRequestFilters::parameters($request, false);
+            $query = DB::table('access_requests')->where('decision', 'approved')->whereNotNull('reviewed_at');
+            AccessRequestFilters::apply($query, $approvedFilters);
+            $approvedUsers = $query->select('email', 'name', 'public_number')
+                ->selectRaw('CASE WHEN EXISTS (SELECT 1 FROM users WHERE users.email = access_requests.email) THEN 1 ELSE 0 END AS has_account')
+                ->selectRaw('CASE WHEN EXISTS (SELECT 1 FROM users WHERE users.email = access_requests.email AND users.is_admin = ?) THEN 1 ELSE 0 END AS has_admin', [true])
+                ->selectRaw('CASE WHEN requested_password_hash IS NULL THEN 0 ELSE 1 END AS can_activate')
+                ->orderByDesc('reviewed_at')->orderByDesc('id')->paginate(20)
+                ->appends(['section' => 'approved-users'] + $approvedFilters);
+            return response()->view($view, compact('managingUsers', 'showApproved', 'approvedUsers', 'approvedFilters'))
                 ->header('Vary', 'X-Sunoboom-Workspace');
         }
         if ($managingUsers) {
@@ -185,13 +185,32 @@ Route::middleware(['auth', EnsureAdministrator::class])->prefix('admin')->group(
 
     Route::post('/users/grant-admin', function (Request $request) {
         abort_unless($request->user()->is_owner, 403);
-        $data = $request->validate(['email' => ['required', 'string', 'email', 'max:254'], 'confirm' => ['accepted']], [
+        $data = $request->validate([
+            'email' => ['required', 'string', 'email', 'max:254'],
+            'confirm' => ['accepted'],
+            'approved_number' => ['nullable', 'integer', 'between:10000,99999'],
+        ], [
             'email.required' => 'Укажи почту существующего аккаунта.',
             'email.email' => 'Проверь адрес электронной почты.',
             'confirm.accepted' => 'Подтверди выдачу прав администратора.',
         ]);
-        $return = to_route('admin.access-requests', ['section' => 'users']);
-        $target = User::query()->where('email', mb_strtolower($data['email']))->first(['id', 'is_admin']);
+        $email = mb_strtolower($data['email']);
+        $fromApproved = isset($data['approved_number']);
+        $view = ['section' => $fromApproved ? 'approved-users' : 'users'];
+        if ($fromApproved) {
+            $view += AccessRequestFilters::parameters($request, false);
+            $page = filter_var($request->query('page'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 2]]);
+            if ($page !== false) {
+                $view['page'] = $page;
+            }
+        }
+        $return = to_route('admin.access-requests', $view);
+        if ($fromApproved && !DB::table('access_requests')->where('email', $email)
+            ->where('public_number', $data['approved_number'])->where('decision', 'approved')
+            ->whereNotNull('reviewed_at')->exists()) {
+            return $return->withErrors(['email' => 'Одобренная заявка не найдена. Права не изменены.']);
+        }
+        $target = User::query()->where('email', $email)->first(['id', 'is_admin']);
         if (! $target) {
             return $return->withErrors(['email' => 'Аккаунт с такой почтой не найден.'])->withInput(['email' => $data['email']]);
         }

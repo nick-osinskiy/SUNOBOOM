@@ -151,6 +151,11 @@ code, _, approved_page = call(admin, approved_url, headers={"X-Sunoboom-Workspac
 assert code == 200 and 'aria-label="Одобренные пользователи"' in approved_page
 assert "Ожидает активации" in approved_page and f"№{numbers[other_applicant]}" in approved_page
 assert other_applicant in approved_page and applicant not in approved_page
+assert 'title="Назначить администратором"' not in approved_page
+for q in [numbers[other_applicant], "HER-ACC", "РИГЛАША"]:
+    found = call(admin, approved_url + "&" + urlencode({"q": q}))[2]
+    assert other_applicant in found and applicant not in found and "Найдено: 1" in found
+assert "По этому запросу никого не найдено." in call(admin, approved_url + "&q=" + numbers[applicant])[2]
 assert note_text not in approved_page and other_password not in approved_page
 code, _, history = call(admin, "/admin/access-requests?status=reviewed")
 assert code == 200 and history.count(f'<p class="sb-request-email">{applicant}</p>') == 1 and history.count(f'<p class="sb-request-email">{other_applicant}</p>') == 1
@@ -228,6 +233,22 @@ if mailbox:
     assert call(authenticated, "/admin")[0] == 403
     after_activation = call(admin, approved_url)[2]
     assert other_applicant in after_activation and 'class="decision approved">Создан' in after_activation
+    assert 'title="Назначить администратором"' in after_activation
+    inline_grant_url = "/admin/users/grant-admin?" + urlencode({"q": "HER-ACC"})
+    inline_grant = {"email": other_applicant, "approved_number": numbers[other_applicant], "confirm": "1"}
+    assert call(authenticated, inline_grant_url, dict(inline_grant, _token=token(call(authenticated, "/SUNOBOOM/")[2])))[0] == 403
+    request_headers = {"X-Sunoboom-Workspace": "admin", "Referer": origin + approved_url + "&q=HER-ACC"}
+    bad_grant = dict(inline_grant, _token=token(after_activation), approved_number=numbers[applicant])
+    assert "Права не изменены" in call(admin, inline_grant_url, bad_grant, request_headers)[2]
+    assert call(authenticated, "/admin")[0] == 403
+    status, grant_redirect, approved_grant = call(
+        admin, inline_grant_url, dict(inline_grant, _token=token(after_activation)), request_headers
+    )
+    assert status == 200 and "section=approved-users" in grant_redirect and "q=HER-ACC" in grant_redirect
+    assert "Права администратора выданы." in approved_grant and 'class="decision approved">Администратор' in approved_grant
+    assert 'title="Назначить администратором"' not in approved_grant
+    code, _, approved_nonowner = call(authenticated, approved_url)
+    assert code == 200 and 'title="Назначить администратором"' not in approved_nonowner
     assert decisions[2]["to"] == applicant
     assert "решение по заявке изменено" in decisions[2]["subject"].lower()
     assert "Освободилось место." in decisions[2]["body"]
