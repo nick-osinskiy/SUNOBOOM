@@ -1,5 +1,4 @@
 @php
-  $owner = auth()->user()->is_owner;
   $query = $approvedFilters['q'] ?? '';
   $sectionParams = ['section' => 'approved-users'];
   $rowParams = $approvedFilters + ($approvedUsers->currentPage() > 1 ? ['page' => $approvedUsers->currentPage()] : []);
@@ -31,12 +30,12 @@
         <th scope="col">Пользователь</th>
         <th scope="col">Заявка</th>
         <th scope="col">Аккаунт</th>
-        @if ($owner) <th scope="col" aria-label="Действия"></th> @endif
+        <th scope="col" aria-label="Действия"></th>
       </tr></thead>
       @foreach ($approvedUsers as $user)
         @php
           $target = 'grant-'.$user->public_number;
-          $canGrant = $owner && $user->has_account && !$user->has_admin;
+          $canGrant = $user->has_account && !$user->has_admin;
         @endphp
         <tbody class="entry" data-request-entry>
           <tr>
@@ -56,19 +55,17 @@
                 <span class="reason-help">Не создан</span>
               @endif
             </td>
-            @if ($owner)
               <td>
                 @if ($canGrant)
                   @include('admin-action-icon', ['icon' => 'shield', 'label' => 'Назначить администратором', 'target' => $target])
                 @endif
               </td>
-            @endif
           </tr>
           @if ($canGrant)
             <tr class="sb-request-expanded" hidden><td colspan="4">
               <section id="{{ $target }}" class="decision-form sb-grant-role" hidden>
                 <h2 tabindex="-1">Выдать права администратора?</h2>
-                <p>Пользователь <strong>{{ $user->email }}</strong> сможет видеть и обрабатывать заявки.</p>
+                <p>Пользователь <strong>{{ $user->email }}</strong> сможет обрабатывать заявки и назначать других администраторов.</p>
                 <form method="post" action="{{ route('admin.users.grant-admin', $rowParams, absolute: false) }}">
                   @csrf
                   <input type="hidden" name="email" value="{{ $user->email }}">

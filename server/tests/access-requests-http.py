@@ -308,18 +308,21 @@ assert "Аккаунт с такой почтой не найден" in call(adm
     "_token": token(roles_form), "email": "nonexistent-admin@example.invalid", "confirm": "1",
 }, workspace_headers)[2]
 assert call(member, "/admin/access-requests")[0] == 403
-code, final_url, granted = call(admin, grant_url, {
-    "_token": token(roles_form), "email": member_email.upper(), "confirm": "1",
+granting_admin = authenticated if mailbox else admin
+code, _, granting_form = call(granting_admin, roles_url, headers=workspace_headers)
+assert code == 200 and "Назначить администратора" in granting_form
+code, final_url, granted = call(granting_admin, grant_url, {
+    "_token": token(granting_form), "email": member_email.upper(), "confirm": "1",
 }, workspace_headers)
 assert code == 200 and final_url.endswith(roles_url) and "Права администратора выданы." in granted
 code, _, new_admin_requests = call(member, "/admin/access-requests")
-assert code == 200 and "Заявки на доступ" in new_admin_requests and "section=users" not in new_admin_requests
+assert code == 200 and "Заявки на доступ" in new_admin_requests and "section=users" in new_admin_requests
 assert call(member, approved_url)[0] == 200
-assert call(member, roles_url)[0] == 403
-assert call(member, grant_url, {
+assert call(member, roles_url)[0] == 200
+assert "Аккаунт с такой почтой не найден" in call(member, grant_url, {
     "_token": token(new_admin_requests), "email": "nonexistent-admin@example.invalid", "confirm": "1",
-})[0] == 403
+})[2]
 assert "уже есть права администратора" in call(admin, grant_url, {
     "_token": token(roles_form), "email": member_email, "confirm": "1",
 }, workspace_headers)[2]
-print("OK: only the owner can grant roles, existing accounts only, CSRF and explicit confirmation")
+print("OK: any administrator can grant roles; non-admin denied, existing accounts only, CSRF and explicit confirmation")

@@ -1,6 +1,6 @@
 <section class="decision-form sb-grant-role" aria-labelledby="sb-grant-admin-title">
   <h2 id="sb-grant-admin-title">Назначить администратора</h2>
-  <p>Администратор сможет видеть и обрабатывать заявки. Право назначать других администраторов останется у владельца.</p>
+  <p>Администратор сможет видеть и обрабатывать заявки, а также назначать других администраторов.</p>
   @if (session('admin_status'))
     <p class="success" role="status">{{ session('admin_status') }}</p>
   @endif

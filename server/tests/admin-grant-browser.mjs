@@ -2,15 +2,15 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
 const origin = process.env.SUNOBOOM_TEST_URL;
-const owner = process.env.SUNOBOOM_ADMIN_EMAIL;
+const administrator = process.env.SUNOBOOM_ADMIN_EMAIL;
 const password = process.env.SUNOBOOM_ADMIN_PASSWORD;
 const member = process.env.SUNOBOOM_TEST_EMAIL;
-assert(origin && owner && password && member);
+assert(origin && administrator && password && member);
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 try {
   const tab = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   await tab.goto(origin + '/login');
-  await tab.getByLabel('Электронная почта').fill(owner);
+  await tab.getByLabel('Электронная почта').fill(administrator);
   await tab.getByLabel('Пароль').fill(password);
   await tab.getByRole('button', { name: 'Войти', exact: true }).click();
   await tab.waitForURL(url => /^\/SUNOBOOM\/?$/.test(url.pathname));
@@ -35,7 +35,7 @@ try {
     await table.getByRole('cell', { name: 'Администратор', exact: true }).waitFor();
     assert.equal(await approvedQuery.inputValue(), approvedNumber);
     assert.match(new URL(tab.url()).pathname, /^\/SUNOBOOM\/?$/);
-    console.log('OK: approved users search and owner-only inline administrator grant');
+    console.log('OK: approved users search and inline administrator grant');
   } else {
     await workspace.getByText('Одобренных пользователей пока нет.').waitFor();
     assert.match(new URL(tab.url()).pathname, /^\/SUNOBOOM\/?$/);
@@ -46,7 +46,7 @@ try {
   await workspace.getByRole('button', { name: 'Назначить администратором', exact: true }).click();
   await workspace.getByRole('status').filter({ hasText: 'Права администратора выданы.' }).waitFor();
   assert.match(new URL(tab.url()).pathname, /^\/SUNOBOOM\/?$/);
-  console.log('OK: owner grants role inside the admin workspace');
+  console.log('OK: administrator grants role inside the admin workspace');
   }
 } finally {
   await browser.close();

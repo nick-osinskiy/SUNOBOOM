@@ -158,7 +158,6 @@ Route::middleware(['auth', EnsureAdministrator::class])->prefix('admin')->group(
                 ->header('Vary', 'X-Sunoboom-Workspace');
         }
         if ($managingUsers) {
-            abort_unless($request->user()->is_owner, 403);
             return response()->view($view, compact('managingUsers', 'showApproved'))->header('Vary', 'X-Sunoboom-Workspace');
         }
         $status = $request->query('status');
@@ -184,7 +183,6 @@ Route::middleware(['auth', EnsureAdministrator::class])->prefix('admin')->group(
     })->name('admin.access-requests');
 
     Route::post('/users/grant-admin', function (Request $request) {
-        abort_unless($request->user()->is_owner, 403);
         $data = $request->validate([
             'email' => ['required', 'string', 'email', 'max:254'],
             'confirm' => ['accepted'],
@@ -216,7 +214,7 @@ Route::middleware(['auth', EnsureAdministrator::class])->prefix('admin')->group(
         }
         $granted = User::query()->whereKey($target->id)->where('is_admin', false)->update(['is_admin' => true]);
         if ($granted === 1) {
-            Log::notice('SUNOBOOM administrator role granted', ['owner_id' => $request->user()->id, 'account_id' => $target->id]);
+            Log::notice('SUNOBOOM administrator role granted', ['admin_id' => $request->user()->id, 'account_id' => $target->id]);
         }
         return $return->with('admin_status', $granted === 1 ? 'Права администратора выданы.' : 'У этого пользователя уже есть права администратора.');
     })->middleware('throttle:8,1,role-grant:')->name('admin.users.grant-admin');
