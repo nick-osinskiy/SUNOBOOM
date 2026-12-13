@@ -102,6 +102,13 @@ for html in re.findall(r'<tbody class="entry" data-request-entry>(.*?)</tbody>',
     numbers[address] = re.search(r'Заявка №([1-9][0-9]{4})</strong>', html).group(1)
     entries[address] = re.search(r'action="(/admin/access-requests/\d+/review)"', html).group(1)
 assert len(set(numbers.values())) == 2
+assert 'aria-label="Фильтры заявок"' in inbox
+for query in ["№ " + numbers[applicant], "CANDIDATE-ACCESS"]:
+    filtered = call(admin, "/admin/access-requests?" + urlencode({"q": query}),
+                    headers={"X-Sunoboom-Workspace": "admin"})[2]
+    assert applicant in filtered and other_applicant not in filtered
+    assert "Сбросить" in filtered and "data-sb-embedded-admin" in filtered
+assert "По этим фильтрам ничего не найдено." in call(admin, "/admin/access-requests?q=%25")[2]
 assert call(admin, entries[applicant], {"decision": "rejected"})[0] in (403, 419)
 assert "Укажи причину решения." in call(admin, entries[applicant], {
     "_token": token(inbox), "decision": "rejected", "reason": " ",
@@ -115,6 +122,10 @@ assert code == 200 and history.count(f'<p class="sb-request-email">{applicant}</
 assert all(f"Заявка №{number}" in history for number in numbers.values())
 assert "Отклонена" in history and "Одобрена" in history
 assert "Нет свободных мест." in history and "Приглашаем в закрытый тест." in history
+for decision, expected, hidden in [("approved", other_applicant, applicant), ("rejected", applicant, other_applicant)]:
+    filtered = call(admin, "/admin/access-requests?" + urlencode({"status": "reviewed", "outcome": decision}))[2]
+    assert expected in filtered and hidden not in filtered
+assert "По этим фильтрам ничего не найдено." in call(admin, "/admin/access-requests?status=reviewed&outcome=legacy")[2]
 mailbox = os.environ.get("SUNOBOOM_TEST_MAILBOX")
 if mailbox:
     assert history.count("Письмо принято почтовым сервером.") == 2

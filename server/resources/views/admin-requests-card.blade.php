@@ -1,7 +1,38 @@
+  @php
+    $search = $filters['q'] ?? '';
+    $outcome = $filters['outcome'] ?? '';
+    $hasFilters = $search !== '' || $outcome !== '';
+    $searchOnly = $search === '' ? [] : ['q' => $search];
+    $activeTab = $reviewed ? ['status' => 'reviewed'] : [];
+    $rowFilters = array_diff_key($filters, ['status' => true]);
+  @endphp
   <nav class="admin-bar" aria-label="Статус заявок">
-    <a href="{{ route('admin.access-requests', absolute: false) }}" @if (!$reviewed) aria-current="page" @endif>Новые</a>
-    <a href="{{ route('admin.access-requests', ['status' => 'reviewed'], absolute: false) }}" @if ($reviewed) aria-current="page" @endif>Рассмотренные</a>
+    <a href="{{ route('admin.access-requests', $searchOnly, absolute: false) }}" @if (!$reviewed) aria-current="page" @endif>Новые</a>
+    <a href="{{ route('admin.access-requests', ['status' => 'reviewed'] + $searchOnly, absolute: false) }}" @if ($reviewed) aria-current="page" @endif>Рассмотренные</a>
   </nav>
+  <form class="sb-request-filters" method="get" action="{{ route('admin.access-requests', absolute: false) }}"
+    aria-label="Фильтры заявок" data-sb-request-filters>
+    @if ($reviewed) <input type="hidden" name="status" value="reviewed"> @endif
+    <div class="sb-request-search">
+      <label for="sb-request-query">Номер заявки или почта</label>
+      <input type="search" id="sb-request-query" name="q" value="{{ $search }}" placeholder="Например, 58327" maxlength="254" spellcheck="false">
+    </div>
+    @if ($reviewed)
+      <div>
+        <label for="sb-request-outcome">Решение</label>
+        <select id="sb-request-outcome" name="outcome">
+          <option value="">Все решения</option>
+          <option value="approved" @selected($outcome === 'approved')>Одобренные</option>
+          <option value="rejected" @selected($outcome === 'rejected')>Отклонённые</option>
+          <option value="legacy" @selected($outcome === 'legacy')>Без решения</option>
+        </select>
+      </div>
+    @endif
+    <button type="submit">Найти</button>
+    @if ($hasFilters)
+      <a href="{{ route('admin.access-requests', $activeTab, absolute: false) }}">Сбросить</a>
+    @endif
+  </form>
   @if (session('admin_status'))
     <p class="success" role="status">{{ session('admin_status') }}</p>
   @endif
@@ -84,7 +115,7 @@
               </section>
               @if ($canResend)
                 <section class="decision-form" id="{{ $resendId }}" hidden>
-                  <form method="post" action="{{ route('admin.access-requests.resend', ['entry' => $entry->id], absolute: false) }}">
+                  <form method="post" action="{{ route('admin.access-requests.resend', ['entry' => $entry->id] + $rowFilters, absolute: false) }}">
                     @csrf
                     <input type="hidden" name="version" value="{{ $entry->decision_version }}">
                     <h2 tabindex="-1">Повторить отправку письма?</h2>
@@ -97,7 +128,7 @@
                 </section>
               @endif
               <section class="decision-form" id="{{ $deleteId }}" @unless ($deleting) hidden @endunless>
-                <form method="post" action="{{ route('admin.access-requests.delete', ['entry' => $entry->id], absolute: false) }}">
+                <form method="post" action="{{ route('admin.access-requests.delete', ['entry' => $entry->id] + $rowFilters, absolute: false) }}">
                   @csrf
                   <input type="hidden" name="request_entry" value="{{ $entry->id }}">
                   <input type="hidden" name="tab" value="{{ $reviewed ? 'reviewed' : 'new' }}">
@@ -117,7 +148,7 @@
     </table>
     </div>
   @else
-    <p>{{ $reviewed ? 'Рассмотренных заявок пока нет.' : 'Новых заявок пока нет.' }}</p>
+    <p>{{ $hasFilters ? 'По этим фильтрам ничего не найдено.' : ($reviewed ? 'Рассмотренных заявок пока нет.' : 'Новых заявок пока нет.') }}</p>
   @endif
   @if ($entries->hasMorePages() || $entries->currentPage() > 1)
     <nav class="admin-nav" aria-label="Страницы заявок">

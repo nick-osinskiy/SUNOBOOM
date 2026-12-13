@@ -1,5 +1,5 @@
         <section class="decision-form" id="decision-{{ $entry->id }}" aria-labelledby="decision-title-{{ $entry->id }}" @unless ($isFormOpen) hidden @endunless>
-          <form method="post" action="{{ route($revising ? 'admin.access-requests.revise' : 'admin.access-requests.review', ['entry' => $entry->id], absolute: false) }}">
+          <form method="post" action="{{ route($revising ? 'admin.access-requests.revise' : 'admin.access-requests.review', ['entry' => $entry->id] + $rowFilters, absolute: false) }}">
             @csrf
             <input type="hidden" name="request_entry" value="{{ $entry->id }}">
             <h2 id="decision-title-{{ $entry->id }}">{{ $revising ? 'Пересмотреть решение' : match ($isFormOpen ? old('decision') : null) {

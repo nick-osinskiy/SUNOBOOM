@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureAdministrator;
+use App\Support\AccessRequestFilters;
 use App\Support\AccessRequestNumbers;
 use App\Support\DecisionMail;
 use App\Support\NewAccessRequestMail;
@@ -148,13 +149,16 @@ Route::middleware(['auth', EnsureAdministrator::class])->prefix('admin')->group(
         $query = DB::table('access_requests');
         $reviewed ? $query->whereNotNull('reviewed_at') : $query->whereNull('reviewed_at');
 
-        $entries = $query->latest($reviewed ? 'reviewed_at' : 'created_at')->orderByDesc('id')->simplePaginate(20)->withQueryString();
+        $filters = AccessRequestFilters::parameters($request, $reviewed);
+        AccessRequestFilters::apply($query, $filters);
+        $entries = $query->latest($reviewed ? 'reviewed_at' : 'created_at')->orderByDesc('id')
+            ->simplePaginate(20)->appends($filters);
         $history = $reviewed ? DB::table('access_request_decision_history')
             ->whereIn('access_request_id', $entries->getCollection()->pluck('id'))
             ->orderByDesc('id')->get()->groupBy('access_request_id') : collect();
 
         $view = $inWorkspace ? 'admin-workspace-requests' : 'admin-requests';
-        return response()->view($view, compact('reviewed', 'entries', 'history'))
+        return response()->view($view, compact('reviewed', 'entries', 'history', 'filters'))
             ->header('Vary', 'X-Sunoboom-Workspace');
     })->name('admin.access-requests');
 
@@ -178,7 +182,7 @@ Route::middleware(['auth', EnsureAdministrator::class])->prefix('admin')->group(
         ]);
         if ($updated === 0) {
             abort_unless(DB::table('access_requests')->where('id', $entry)->exists(), 404);
-            return to_route('admin.access-requests')->with('admin_status', 'По этой заявке уже принято решение.');
+            return to_route('admin.access-requests', AccessRequestFilters::parameters($request, false))->with('admin_status', 'По этой заявке уже принято решение.');
         }
 
         $usesActivation = DB::table('access_requests')->where('id', $entry)->whereNotNull('requested_password_hash')->exists();
@@ -186,7 +190,7 @@ Route::middleware(['auth', EnsureAdministrator::class])->prefix('admin')->group(
             ? ($usesActivation ? 'Заявка одобрена. Аккаунт появится после активации по почте.' : 'Заявка одобрена. Чтобы выдать доступ, создай аккаунт.')
             : 'Заявка отклонена. Аккаунт не создан.';
         $status = DecisionMail::send($entry, 1);
-        return to_route('admin.access-requests')->with('admin_status', $message.' '.DecisionMail::statusText($status));
+        return to_route('admin.access-requests', AccessRequestFilters::parameters($request, false))->with('admin_status', $message.' '.DecisionMail::statusText($status));
     })->whereNumber('entry')->name('admin.access-requests.review');
 
     Route::post('/access-requests/{entry}/revise', function (Request $request, int $entry) {
@@ -230,7 +234,7 @@ Route::middleware(['auth', EnsureAdministrator::class])->prefix('admin')->group(
             return true;
         }, 3);
 
-        $history = to_route('admin.access-requests', ['status' => 'reviewed']);
+        $history = to_route('admin.access-requests', AccessRequestFilters::parameters($request, true));
         if (! $updated) {
             return $history->with('admin_status', 'Решение не изменено. Обнови страницу и проверь статус заявки.');
         }
@@ -247,14 +251,14 @@ Route::middleware(['auth', EnsureAdministrator::class])->prefix('admin')->group(
 
         // The foreign key deletes decision history with this row; no account is affected.
         $deleted = DB::table('access_requests')->where('id', $entry)->delete();
-        return to_route('admin.access-requests', $data['tab'] === 'reviewed' ? ['status' => 'reviewed'] : [])
+        return to_route('admin.access-requests', AccessRequestFilters::parameters($request, $data['tab'] === 'reviewed'))
             ->with('admin_status', $deleted ? 'Заявка удалена из базы.' : 'Заявка уже удалена.');
     })->whereNumber('entry')->name('admin.access-requests.delete');
 
     Route::post('/access-requests/{entry}/resend', function (Request $request, int $entry) {
         $data = $request->validate(['version' => ['required', 'integer', 'min:0']]);
         $status = DecisionMail::send($entry, (int) $data['version']);
-        return to_route('admin.access-requests', ['status' => 'reviewed'])
+        return to_route('admin.access-requests', AccessRequestFilters::parameters($request, true))
             ->with('admin_status', DecisionMail::statusText($status));
     })->middleware('throttle:6,1')->whereNumber('entry')->name('admin.access-requests.resend');
 });

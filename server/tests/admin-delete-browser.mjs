@@ -24,10 +24,21 @@ try {
   await tab.waitForURL(url => /^\/SUNOBOOM\/?$/.test(url.pathname));
   await tab.getByRole('button', { name: 'Панель администратора', exact: true }).click();
   const workspace = tab.locator('[data-sb-embedded-admin]');
+  const query = workspace.getByLabel('Номер заявки или почта');
+  await query.fill('не найдётся@example.invalid');
+  await workspace.getByRole('button', { name: 'Найти', exact: true }).click();
+  await workspace.getByText('По этим фильтрам ничего не найдено.').waitFor();
+  assert.match(new URL(tab.url()).pathname, /^\/SUNOBOOM\/?$/);
+  await workspace.getByRole('link', { name: 'Сбросить' }).click();
   const table = workspace.getByRole('table', { name: 'Новые заявки' });
   const tableBox = await table.boundingBox();
   assert.ok(tableBox && tableBox.x >= 0 && tableBox.x + tableBox.width <= width);
   const card = table.locator('[data-request-entry]').filter({ hasText: applicant });
+  const number = (await card.locator('th strong').textContent()).match(/№([1-9]\d{4})/)[1];
+  await query.fill(number);
+  await query.press('Enter');
+  await workspace.getByRole('link', { name: 'Сбросить' }).waitFor();
+  assert.equal(await card.count(), 1);
   const approve = card.getByRole('button', { name: 'Одобрить', exact: true });
   assert.equal(await approve.getAttribute('title'), 'Одобрить');
   assert.equal(await approve.evaluate(button => button.textContent.trim()), '');
@@ -47,6 +58,7 @@ try {
   await card.getByRole('button', { name: 'Удалить из базы' }).click();
   await workspace.getByRole('status').filter({ hasText: 'Заявка удалена из базы.' }).waitFor();
   assert.equal(await card.count(), 0);
+  assert.equal(await query.inputValue(), number);
   assert.match(new URL(tab.url()).pathname, /^\/SUNOBOOM\/?$/);
 
   const profile = tab.getByRole('button', { name: 'Открыть личный кабинет' });

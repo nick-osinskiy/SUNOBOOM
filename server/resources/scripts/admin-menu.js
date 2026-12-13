@@ -146,7 +146,8 @@
     const form = event.target;
     if (!workspace?.contains(form)) return;
     const action = new URL(form.action, location.origin);
-    if (action.origin !== location.origin || !/^\/admin\/access-requests\/\d+\/(review|revise|resend|delete)$/.test(action.pathname)) return;
+    const filtering = form.hasAttribute('data-sb-request-filters') && inboxUrl(action.href);
+    if (!filtering && (action.origin !== location.origin || !/^\/admin\/access-requests\/\d+\/(review|revise|resend|delete)$/.test(action.pathname))) return;
     event.preventDefault();
     if (submitting) return;
     const submitter = event.submitter;
@@ -154,7 +155,12 @@
     submitting = true;
     if (submitter) submitter.disabled = true;
     try {
-      await loadWorkspace(action, { method: 'POST', body: payload, referrer: activePath?.href });
+      if (filtering) {
+        for (const [key, value] of payload) if (value.trim()) action.searchParams.set(key, value.trim());
+        await loadWorkspace(action);
+      } else {
+        await loadWorkspace(action, { method: 'POST', body: payload, referrer: activePath?.href });
+      }
     } finally {
       if (submitter) submitter.disabled = false;
       submitting = false;
