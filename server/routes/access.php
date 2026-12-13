@@ -64,11 +64,23 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
 
     Route::post('/access-requests/{entry}/review', function (Request $request, int $entry) {
         abort_unless($request->user()->is_admin, 403);
-        DB::table('access_requests')->where('id', $entry)->whereNull('reviewed_at')->update([
+        $data = $request->validate(['decision' => ['required', 'in:approved,rejected']], [
+            'decision.required' => 'Выбери действие: «Одобрить» или «Отклонить».',
+            'decision.in' => 'Неизвестное решение.',
+        ]);
+        $updated = DB::table('access_requests')->where('id', $entry)->whereNull('reviewed_at')->update([
+            'decision' => $data['decision'],
             'reviewed_at' => now(),
             'updated_at' => now(),
         ]);
+        if ($updated === 0) {
+            abort_unless(DB::table('access_requests')->where('id', $entry)->exists(), 404);
+            return to_route('admin.access-requests')->with('admin_status', 'По этой заявке уже принято решение.');
+        }
 
-        return to_route('admin.access-requests')->with('admin_status', 'Заявка отмечена как рассмотренная. Аккаунт не создан.');
+        $message = $data['decision'] === 'approved'
+            ? 'Заявка одобрена. Чтобы выдать доступ, создай аккаунт.'
+            : 'Заявка отклонена. Аккаунт не создан.';
+        return to_route('admin.access-requests')->with('admin_status', $message);
     })->whereNumber('entry')->name('admin.access-requests.review');
 });

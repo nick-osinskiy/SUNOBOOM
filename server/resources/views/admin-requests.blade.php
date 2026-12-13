@@ -28,10 +28,19 @@
       @endif
       <time datetime="{{ str_replace(' ', 'T', $entry->created_at) }}Z">{{ $entry->created_at }} UTC</time>
       @if (!$reviewed)
-        <form method="post" action="{{ route('admin.access-requests.review', ['entry' => $entry->id], absolute: false) }}">
+        <form class="entry-actions" method="post" action="{{ route('admin.access-requests.review', ['entry' => $entry->id], absolute: false) }}">
           @csrf
-          <button type="submit">Отметить рассмотренной</button>
+          <button type="submit" name="decision" value="approved">Одобрить</button>
+          <button class="reject" type="submit" name="decision" value="rejected">Отклонить</button>
         </form>
+      @else
+        <p class="decision {{ $entry->decision === 'approved' ? 'approved' : ($entry->decision === 'rejected' ? 'rejected' : '') }}">
+          {{ match ($entry->decision) {
+            'approved' => 'Одобрена',
+            'rejected' => 'Отклонена',
+            default => 'Рассмотрена без решения',
+          } }}
+        </p>
       @endif
     </article>
   @empty

@@ -24,3 +24,9 @@
   .entry time{display:block;color:#cfbed8;font-size:.9rem;margin-top:4px}
   .entry button{width:auto;margin-top:6px;padding:8px 12px}
   .admin-nav{display:flex;gap:18px;flex-wrap:wrap}
+  .entry-actions{display:flex;gap:10px;flex-wrap:wrap}
+  .entry .reject{background:transparent;border:1px solid #b95b8f;color:#ffd4e9}
+  .entry .reject:hover{background:#471e37}
+  .entry .decision{font-weight:750;color:#cfbed8}
+  .entry .decision.approved{color:#a7ebc3}
+  .entry .decision.rejected{color:#ffb6d1}
