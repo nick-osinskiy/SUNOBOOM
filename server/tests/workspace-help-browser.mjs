@@ -21,7 +21,17 @@ try {
     const dialog = tab.getByRole('dialog',{name:heading,exact:true});
     await dialog.waitFor();
     assert.equal(await dialog.locator('ol > li').count(),3);
-    assert.ok(await dialog.getByLabel('Выбрать тему').isVisible());
+    const select = dialog.getByLabel('Выбрать тему');
+    assert.ok(await select.isVisible());
+    const arrow = dialog.locator('.sb-help-topic-arrow');
+    const [field, icon] = await Promise.all([select.boundingBox(), arrow.boundingBox()]);
+    assert.ok(field && icon, 'The chevron is visible inside the select');
+    assert.ok(Math.abs((field.x + field.width) - (icon.x + icon.width) - 14) <= 1);
+    assert.equal(await arrow.evaluate(node=>getComputedStyle(node).pointerEvents),'none');
+    await tab.emulateMedia({forcedColors:'active'});
+    assert.equal(await arrow.isVisible(),false);
+    assert.equal(await select.evaluate(node=>getComputedStyle(node).appearance),'auto');
+    await tab.emulateMedia({forcedColors:'none'});
     return dialog;
   }
   async function dismiss(tab, dialog) {

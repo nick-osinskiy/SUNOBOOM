@@ -11,7 +11,13 @@
 #sb-workspace-help :focus-visible,#sb-workspace-help-trigger:focus-visible{outline:2px solid var(--pink,#e38ed0);outline-offset:3px}
 #sb-workspace-help .sb-help-body{padding:15px 22px 22px;line-height:1.55}
 #sb-workspace-help label{display:block;margin:0 0 5px;font-size:.88rem;font-weight:700;color:inherit}
-#sb-workspace-help select{width:100%;min-height:44px;font:inherit;color:inherit;background:var(--panel,#1a1524);border:1px solid var(--stroke,#715d78);border-radius:10px;padding:5px 9px}
+#sb-workspace-help .sb-help-topic-field{position:relative}
+#sb-workspace-help select{appearance:none;width:100%;min-height:44px;font:inherit;color:inherit;background:var(--panel,#1a1524);border:1px solid var(--stroke,#715d78);border-radius:10px;padding:5px 9px;padding-inline-end:40px}
+#sb-workspace-help .sb-help-topic-arrow{position:absolute;inset-inline-end:14px;inset-block-start:50%;transform:translateY(-50%);width:14px;height:14px;pointer-events:none}
+@media(forced-colors:active){
+  #sb-workspace-help select{appearance:auto;padding-inline-end:9px}
+  #sb-workspace-help .sb-help-topic-arrow{display:none}
+}
 #sb-workspace-help .sb-help-intro{margin:14px 0 10px;color:inherit}
 #sb-workspace-help ol{margin:0;padding-left:1.55em}
 #sb-workspace-help li+li{margin-top:10px}
@@ -31,7 +37,12 @@
   </header>
   <div class="sb-help-body">
     <label for="sb-workspace-help-topic">Выбрать тему</label>
-    <select id="sb-workspace-help-topic"></select>
+    <div class="sb-help-topic-field">
+      <select id="sb-workspace-help-topic"></select>
+      <svg class="sb-help-topic-arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
+        <path d="m3.5 6 4.5 4.5L12.5 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
     <p class="sb-help-intro"></p>
     <ol></ol>
     <p class="sb-help-example"><strong></strong><span></span></p>
