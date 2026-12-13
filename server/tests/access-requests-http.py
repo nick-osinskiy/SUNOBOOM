@@ -81,6 +81,7 @@ assert code == 200 and inbox.count(f"<p>{applicant}</p>") == 1
 assert "&lt;b&gt;Тестовая заявка&lt;/b&gt;" in inbox and "Повторное обращение" not in inbox
 assert 'data-decision="approved"' in inbox and 'data-decision="rejected"' in inbox
 assert 'name="reason"' in inbox and 'Подтвердить и отправить' in inbox
+assert '<section class="decision-form"' in inbox and '<dialog' not in inbox and 'showModal' not in inbox
 entries = {}
 for html in re.findall(r'<article class="entry">(.*?)</article>', inbox, flags=re.S):
     address = re.search(r'<p>([^<]+@[^<]+)</p>', html).group(1)

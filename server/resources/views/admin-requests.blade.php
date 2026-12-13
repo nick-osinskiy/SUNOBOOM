@@ -22,6 +22,7 @@
     <p role="alert">{{ $errors->first() }}</p>
   @endif
   @forelse ($entries as $entry)
+    @php($isFormOpen = $errors->any() && (string) old('request_entry') === (string) $entry->id)
     <article class="entry">
       <strong>{{ $entry->name ?: 'Без имени' }}</strong>
       <p>{{ $entry->email }}</p>
@@ -31,10 +32,10 @@
       <time datetime="{{ str_replace(' ', 'T', $entry->created_at) }}Z">{{ $entry->created_at }} UTC</time>
       @if (!$reviewed)
         <div class="entry-actions">
-          <button type="button" data-decision="approved" data-dialog="decision-{{ $entry->id }}">Одобрить</button>
-          <button class="reject" type="button" data-decision="rejected" data-dialog="decision-{{ $entry->id }}">Отклонить</button>
+          <button type="button" data-decision="approved" aria-controls="decision-{{ $entry->id }}" aria-expanded="{{ $isFormOpen && old('decision') === 'approved' ? 'true' : 'false' }}">Одобрить</button>
+          <button class="reject" type="button" data-decision="rejected" aria-controls="decision-{{ $entry->id }}" aria-expanded="{{ $isFormOpen && old('decision') === 'rejected' ? 'true' : 'false' }}">Отклонить</button>
         </div>
-        @include('access-decision-dialog', ['revising' => false])
+        @include('access-decision-form', ['revising' => false])
       @else
         <p class="decision {{ $entry->decision === 'approved' ? 'approved' : ($entry->decision === 'rejected' ? 'rejected' : '') }}">
           {{ match ($entry->decision) {
@@ -54,8 +55,8 @@
             </form>
           @endif
         @endif
-        <button type="button" class="reject" data-revise="{{ $entry->id }}" data-dialog="decision-{{ $entry->id }}">Пересмотреть решение</button>
-        @include('access-decision-dialog', ['revising' => true])
+        <button type="button" class="reject" data-revise aria-controls="decision-{{ $entry->id }}" aria-expanded="{{ $isFormOpen ? 'true' : 'false' }}">Пересмотреть решение</button>
+        @include('access-decision-form', ['revising' => true])
         @if ($history->has($entry->id))
           <details class="decision-history">
             <summary>Предыдущие решения</summary>
@@ -84,21 +85,33 @@
 document.addEventListener('click', (event) => {
   const target = event.target.closest('button');
   if (!target) return;
-  if (target.hasAttribute('data-close-dialog')) {
-    target.closest('dialog').close();
+  if (target.hasAttribute('data-close-decision')) {
+    const section = target.closest('.decision-form');
+    const controls = [...section.closest('.entry').querySelectorAll('button[aria-controls]')];
+    const opener = controls.find(button => button.getAttribute('aria-expanded') === 'true');
+    section.hidden = true;
+    section.querySelector('form').reset();
+    section.querySelector('textarea').value = '';
+    controls.forEach(button => button.setAttribute('aria-expanded', 'false'));
+    (opener || controls[0])?.focus();
     return;
   }
-  if (!target.dataset.dialog) return;
-  const dialog = document.getElementById(target.dataset.dialog);
-  const outcome = dialog.querySelector('[name="decision"]');
+
+  if (!target.hasAttribute('data-revise') && !target.dataset.decision) return;
+  const section = document.getElementById(target.getAttribute('aria-controls'));
+  const outcome = section.querySelector('[name="decision"]');
   if (target.hasAttribute('data-revise')) {
-    outcome.selectedIndex = outcome.options.length === 2 ? 1 : 0;
+    if (section.hidden && !outcome.value && outcome.options.length === 2) outcome.selectedIndex = 1;
   } else {
+    if (outcome.value && outcome.value !== target.dataset.decision) section.querySelector('textarea').value = '';
     outcome.value = target.dataset.decision;
-    dialog.querySelector('h2').textContent = outcome.value === 'approved' ? 'Одобрить заявку' : 'Отклонить заявку';
+    section.querySelector('h2').textContent = outcome.value === 'approved' ? 'Одобрить заявку' : 'Отклонить заявку';
   }
-  dialog.querySelector('textarea').value = '';
-  dialog.showModal();
+  section.closest('.entry').querySelectorAll('button[aria-controls]').forEach(button => {
+    button.setAttribute('aria-expanded', String(button === target));
+  });
+  section.hidden = false;
+  (outcome.tagName === 'SELECT' && !outcome.value ? outcome : section.querySelector('textarea')).focus();
 });
 </script>
 </body>

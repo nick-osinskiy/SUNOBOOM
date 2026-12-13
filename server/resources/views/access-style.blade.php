@@ -30,13 +30,13 @@
   .entry .decision{font-weight:750;color:#cfbed8}
   .entry .decision.approved{color:#a7ebc3}
   .entry .decision.rejected{color:#ffb6d1}
-  .decision-dialog{width:min(calc(100% - 32px),480px);padding:24px;max-height:calc(100svh - 32px);overflow:auto;border:1px solid #715d78;border-radius:18px;background:#241b30;color:#f9f4ff}
-  .decision-dialog::backdrop{background:#0a0711bb}
-  .decision-dialog h2{margin:0 0 12px;font-size:1.45rem}
-  .decision-dialog .recipient{overflow-wrap:anywhere}
-  .decision-dialog .reason-help{font-size:.875rem;color:#cfbed8}
-  .decision-dialog .entry-actions{margin-top:14px}
-  .decision-dialog select{width:100%;min-height:44px;padding:8px 12px;color:inherit;border:1px solid #715d78;background:#15101f;border-radius:11px;font:inherit}
+  .decision-form{margin-top:14px;padding:16px;border:1px solid #715d78;border-radius:12px;background:#241b30;color:#f9f4ff}
+  .decision-form[hidden]{display:none}
+  .decision-form h2{margin:0 0 12px;font-size:1.45rem}
+  .decision-form .recipient{overflow-wrap:anywhere}
+  .decision-form .reason-help{font-size:.875rem;color:#cfbed8}
+  .decision-form .entry-actions{margin-top:14px}
+  .decision-form select{width:100%;min-height:44px;padding:8px 12px;color:inherit;border:1px solid #715d78;background:#15101f;border-radius:11px;font:inherit}
   .decision-history{margin:14px 0 0;padding-left:12px;border-left:2px solid #715d78}
   .decision-history summary{cursor:pointer;color:#ffc1e1}
   .admin-header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid #4b3653}
