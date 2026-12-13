@@ -316,7 +316,7 @@ code, final_url, granted = call(granting_admin, grant_url, {
 }, workspace_headers)
 assert code == 200 and final_url.endswith(roles_url) and "Права администратора выданы." in granted
 code, _, new_admin_requests = call(member, "/admin/access-requests")
-assert code == 200 and "Заявки на доступ" in new_admin_requests and "section=users" in new_admin_requests
+assert code == 200 and "Заявки на доступ" in new_admin_requests and "section=users" not in new_admin_requests
 assert call(member, approved_url)[0] == 200
 assert call(member, roles_url)[0] == 200
 assert "Аккаунт с такой почтой не найден" in call(member, grant_url, {

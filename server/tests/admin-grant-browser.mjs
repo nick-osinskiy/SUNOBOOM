@@ -18,6 +18,7 @@ try {
   const workspace = tab.locator('[data-sb-embedded-admin]');
   await workspace.getByRole('link', { name: 'Одобренные пользователи', exact: true }).click();
   await workspace.getByRole('heading', { name: 'Одобренные пользователи', exact: true }).waitFor();
+  assert.equal(await workspace.getByRole('link', { name: 'Пользователи', exact: true }).count(), 0);
   const approvedNumber = process.env.SUNOBOOM_TEST_APPROVED_NUMBER;
   if (approvedNumber) {
     const approvedQuery = workspace.getByLabel('Поиск по одобренным');
@@ -39,14 +40,15 @@ try {
   } else {
     await workspace.getByText('Одобренных пользователей пока нет.').waitFor();
     assert.match(new URL(tab.url()).pathname, /^\/SUNOBOOM\/?$/);
-  await workspace.getByRole('link', { name: 'Пользователи', exact: true }).click();
-  await workspace.getByRole('heading', { name: 'Пользователи', exact: true }).waitFor();
-  await workspace.getByLabel('Почта существующего аккаунта').fill(member);
-  await workspace.getByRole('checkbox', { name: 'Подтверждаю выдачу прав администратора' }).check();
-  await workspace.getByRole('button', { name: 'Назначить администратором', exact: true }).click();
-  await workspace.getByRole('status').filter({ hasText: 'Права администратора выданы.' }).waitFor();
-  assert.match(new URL(tab.url()).pathname, /^\/SUNOBOOM\/?$/);
-  console.log('OK: administrator grants role inside the admin workspace');
+    // The old direct address still works for saved bookmarks, but is no longer a tab.
+    await tab.goto(origin + '/admin/access-requests?section=users');
+    await tab.getByRole('heading', { name: 'Пользователи', exact: true }).waitFor();
+    await tab.getByLabel('Почта существующего аккаунта').fill(member);
+    await tab.getByRole('checkbox', { name: 'Подтверждаю выдачу прав администратора' }).check();
+    await tab.getByRole('button', { name: 'Назначить администратором', exact: true }).click();
+    await tab.getByRole('status').filter({ hasText: 'Права администратора выданы.' }).waitFor();
+    assert.equal(new URL(tab.url()).pathname, '/admin/access-requests');
+    console.log('OK: no separate users tab; legacy bookmark continues to work');
   }
 } finally {
   await browser.close();
