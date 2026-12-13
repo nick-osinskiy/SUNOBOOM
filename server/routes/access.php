@@ -50,6 +50,18 @@ Route::post('/access-request', function (Request $request) {
 })->middleware('throttle:6,10')->name('access-request.submit');
 
 Route::middleware('auth')->prefix('admin')->group(function (): void {
+    Route::get('/', function (Request $request) {
+        abort_unless($request->user()->is_admin, 403);
+
+        $counts = DB::table('access_requests')
+            ->selectRaw('COUNT(*) AS total, COUNT(reviewed_at) AS reviewed')->first();
+
+        return response()->view('admin-dashboard', [
+            'newCount' => (int) $counts->total - (int) $counts->reviewed,
+            'reviewedCount' => (int) $counts->reviewed,
+        ])->header('Cache-Control', 'private, no-store');
+    })->name('admin.dashboard');
+
     Route::get('/access-requests', function (Request $request) {
         abort_unless($request->user()->is_admin, 403);
 

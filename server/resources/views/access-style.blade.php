@@ -39,3 +39,15 @@
   .decision-dialog select{width:100%;min-height:44px;padding:8px 12px;color:inherit;border:1px solid #715d78;background:#15101f;border-radius:11px;font:inherit}
   .decision-history{margin:14px 0 0;padding-left:12px;border-left:2px solid #715d78}
   .decision-history summary{cursor:pointer;color:#ffc1e1}
+  .admin-header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid #4b3653}
+  .admin-header .brand-logo{width:170px}
+  .admin-main-nav{gap:8px 12px}
+  .admin-main-nav a{display:inline-flex;align-items:center;min-height:44px}
+  .admin-main-nav [aria-current]{color:#fff6fc;font-weight:800}
+  .admin-module{padding:20px;border:1px solid #52405e;border-radius:16px;background:#21182d}
+  .admin-module h2{font-size:1.2rem;margin:0 0 14px}
+  .admin-module p{margin:14px 0}
+  .admin-counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .admin-counts a{display:flex;flex-direction:column;gap:4px;padding:12px;border:1px solid #594565;border-radius:11px;color:#ffc1e1;text-underline-offset:3px}
+  .admin-counts strong{color:#f9f4ff;font-size:1.55rem;text-decoration:none}
+  .admin-primary{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border-radius:11px;color:#230c20;background:#fa70b0;text-decoration:none;font-weight:800}

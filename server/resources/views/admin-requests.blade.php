@@ -9,12 +9,11 @@
 </head>
 <body>
 <main class="wide">
-  @include('access-brand')
+  @include('admin-navigation', ['activeSection' => 'requests'])
   <h1>Заявки на доступ</h1>
   <nav class="admin-bar" aria-label="Статус заявок">
     <a href="{{ route('admin.access-requests', absolute: false) }}" @if (!$reviewed) aria-current="page" @endif>Новые</a>
     <a href="{{ route('admin.access-requests', ['status' => 'reviewed'], absolute: false) }}" @if ($reviewed) aria-current="page" @endif>Рассмотренные</a>
-    <a href="/SUNOBOOM/">В лабораторию</a>
   </nav>
   @if (session('admin_status'))
     <p class="success" role="status">{{ session('admin_status') }}</p>

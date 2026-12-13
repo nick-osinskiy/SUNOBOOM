@@ -37,6 +37,7 @@ def login(browser, email, password):
 guest = client()
 assert "Запросить доступ" in call(guest, "/login")[2]
 assert call(guest, "/admin/access-requests")[1].endswith("/login")
+assert call(guest, "/admin")[1].endswith("/login")
 assert call(guest, "/register")[0] == 404
 assert call(guest, "/access-request", {"email": applicant})[0] in (403, 419)
 form = call(guest, "/access-request")[2]
@@ -59,12 +60,20 @@ assert "Не удалось войти" in login(guest, applicant, "only-for-loc
 member = client()
 assert "/SUNOBOOM" in login(member, os.environ["SUNOBOOM_TEST_EMAIL"], os.environ["SUNOBOOM_TEST_PASSWORD"])[1]
 assert call(member, "/admin/access-requests")[0] == 403
+assert call(member, "/admin")[0] == 403
+assert "Панель администратора</a>" not in call(member, "/SUNOBOOM/")[2]
 assert call(member, "/admin/access-requests/1/review", {
     "_token": token(call(member, "/SUNOBOOM/")[2]), "decision": "approved",
 })[0] == 403
 
 admin = client()
 assert "/SUNOBOOM" in login(admin, os.environ["SUNOBOOM_ADMIN_EMAIL"], os.environ["SUNOBOOM_ADMIN_PASSWORD"])[1]
+code, _, panel = call(admin, "/admin")
+assert code == 200 and "Панель администратора" in panel and "Открыть заявки" in panel
+assert '<strong>2</strong>' in panel and '<strong>0</strong>' in panel
+assert applicant not in panel and other_applicant not in panel
+assert 'href="/admin">Панель администратора</a>' not in panel
+assert "Панель администратора</a>" in call(admin, "/SUNOBOOM/")[2]
 code, _, inbox = call(admin, "/admin/access-requests")
 assert code == 200 and inbox.count(f"<p>{applicant}</p>") == 1
 assert "&lt;b&gt;Тестовая заявка&lt;/b&gt;" in inbox and "Повторное обращение" not in inbox
