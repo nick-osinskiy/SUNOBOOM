@@ -4,6 +4,15 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
+// This single image is already public in the GitHub Pages version.
+Route::get('/brand/logo.png', function () {
+    $path = storage_path('app/frontend/brand-logo.png');
+    abort_unless(is_file($path), 404);
+
+    return response()->file($path, ['Content-Type' => 'image/png', 'X-Content-Type-Options' => 'nosniff'])
+        ->setPublic()->setMaxAge(3600);
+})->name('brand.logo');
+
 Route::get('/access-request', function (Request $request) {
     return $request->user()
         ? redirect('/SUNOBOOM/')

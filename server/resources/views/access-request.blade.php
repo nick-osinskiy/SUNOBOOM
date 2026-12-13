@@ -9,7 +9,7 @@
 </head>
 <body>
 <main>
-  <div class="brand"><span class="mark" aria-hidden="true">♪</span> SUNOBOOM</div>
+  @include('access-brand')
   <h1>Запросить доступ</h1>
   @if (session('access_request_sent'))
     <p class="success" role="status">Заявка отправлена. Если администратор одобрит доступ, он свяжется с тобой по указанной почте.</p>

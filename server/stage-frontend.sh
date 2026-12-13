@@ -19,6 +19,10 @@ done < <(git ls-files -z)
 install -D -m644 dist/vue/sunoboom-vue.js "$stage/dist/vue/sunoboom-vue.js"
 install -D -m644 dist/vue/sunoboom-vue.css "$stage/dist/vue/sunoboom-vue.css"
 test -s "$stage/index.html"
+# Reuse the public wordmark embedded in the existing app; don't keep a second brand asset.
+sed -nE 's~^const SUNOBOOM_LOGO_SRC="data:image/png;base64,([A-Za-z0-9+/=]+)";[[:space:]]*$~\1~p' "$stage/index.html" \
+  | base64 -d > "$stage/brand-logo.png"
+test -s "$stage/brand-logo.png"
 chmod 755 "$stage"
 if [[ -e "$out" ]]; then
   old=$(mktemp -d "$(dirname "$out")/frontend-old.XXXXXX")

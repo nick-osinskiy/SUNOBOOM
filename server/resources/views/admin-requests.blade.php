@@ -9,7 +9,7 @@
 </head>
 <body>
 <main class="wide">
-  <div class="brand"><span class="mark" aria-hidden="true">♪</span> SUNOBOOM</div>
+  @include('access-brand')
   <h1>Заявки на доступ</h1>
   <nav class="admin-bar" aria-label="Статус заявок">
     <a href="{{ route('admin.access-requests', absolute: false) }}" @if (!$reviewed) aria-current="page" @endif>Новые</a>

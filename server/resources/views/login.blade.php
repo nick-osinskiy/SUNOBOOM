@@ -11,7 +11,7 @@
 </head>
 <body>
 <main>
-  <div class="brand"><span class="mark" aria-hidden="true">♪</span> SUNOBOOM</div>
+  @include('access-brand')
   <h1>Вход в лабораторию</h1>
   <p>Для участников SUNOBOOM. Доступ выдаёт администратор.</p>
   @if (isset($message) || $errors->any())
