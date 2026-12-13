@@ -81,16 +81,17 @@ assert call(admin, "/admin/main-menu.js")[0] == 200
 code, _, embedded = call(admin, "/admin/access-requests?status=auto", headers={"X-Sunoboom-Workspace": "admin"})
 assert code == 200 and "data-sb-embedded-admin" in embedded and "<!doctype" not in embedded.lower()
 assert applicant in embedded and other_applicant in embedded
+assert '<table class="sb-request-table"' in embedded and 'title="Удалить заявку"' in embedded
 code, _, inbox = call(admin, "/admin/access-requests")
 assert "<!doctype html>" in inbox and "data-sb-embedded-admin" not in inbox
-assert code == 200 and inbox.count(f"<p>{applicant}</p>") == 1
+assert code == 200 and inbox.count(f'<p class="sb-request-email">{applicant}</p>') == 1
 assert "&lt;b&gt;Тестовая заявка&lt;/b&gt;" in inbox and "Повторное обращение" not in inbox
 assert 'data-decision="approved"' in inbox and 'data-decision="rejected"' in inbox
 assert 'name="reason"' in inbox and 'Подтвердить и отправить' in inbox
 assert '<section class="decision-form"' in inbox and '<dialog' not in inbox and 'showModal' not in inbox
 entries = {}
-for html in re.findall(r'<article class="entry">(.*?)</article>', inbox, flags=re.S):
-    address = re.search(r'<p>([^<]+@[^<]+)</p>', html).group(1)
+for html in re.findall(r'<tbody class="entry" data-request-entry>(.*?)</tbody>', inbox, flags=re.S):
+    address = re.search(r'<p class="sb-request-email">([^<]+@[^<]+)</p>', html).group(1)
     entries[address] = re.search(r'action="(/admin/access-requests/\d+/review)"', html).group(1)
 assert call(admin, entries[applicant], {"decision": "rejected"})[0] in (403, 419)
 assert "Укажи причину решения." in call(admin, entries[applicant], {
@@ -101,7 +102,7 @@ assert code == 200 and applicant not in new and "Заявка отклонена
 code, _, new = call(admin, entries[other_applicant], {"_token": token(new), "decision": "approved", "reason": "Приглашаем в закрытый тест."})
 assert code == 200 and other_applicant not in new and "Заявка одобрена." in new
 code, _, history = call(admin, "/admin/access-requests?status=reviewed")
-assert code == 200 and history.count(f"<p>{applicant}</p>") == 1 and history.count(f"<p>{other_applicant}</p>") == 1
+assert code == 200 and history.count(f'<p class="sb-request-email">{applicant}</p>') == 1 and history.count(f'<p class="sb-request-email">{other_applicant}</p>') == 1
 assert "Отклонена" in history and "Одобрена" in history
 assert "Нет свободных мест." in history and "Приглашаем в закрытый тест." in history
 mailbox = os.environ.get("SUNOBOOM_TEST_MAILBOX")
@@ -110,7 +111,7 @@ if mailbox:
     assert "Повторить отправку письма" not in history
 else:
     assert history.count("Письмо не отправлено: SMTP не настроен.") == 2
-    assert history.count("Повторить отправку письма") == 2
+    assert history.count('title="Повторить отправку письма"') == 2
 csrf_admin = token(inbox)
 assert "уже принято решение" in call(admin, entries[applicant], {"_token": csrf_admin, "decision": "approved", "reason": "Попытка повторного решения."})[2]
 assert "Не удалось войти" in login(guest, other_applicant, "only-for-local-test")[2]

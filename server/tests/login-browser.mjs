@@ -45,6 +45,11 @@ try {
   assert.ok([403, 419].includes(noToken.status()));
   // A network or server failure must not make the logout button disappear.
   const logout = tab.getByRole('button', { name: 'Выйти', exact: true });
+  assert.equal(await logout.evaluate(button => button.textContent.trim()), '');
+  const profile = tab.getByRole('button', { name: 'Открыть личный кабинет' });
+  assert.equal(await profile.evaluate(button => button.nextElementSibling?.id), 'sb-server-logout');
+  const iconBox = await logout.boundingBox();
+  assert.ok(iconBox && iconBox.x >= 0 && iconBox.x + iconBox.width <= 390);
   await tab.route(origin + '/logout', route => route.fulfill({ status: 503 }));
   await logout.click();
   await tab.getByRole('alert').filter({ hasText: 'Выход не подтверждён' }).waitFor();

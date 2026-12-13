@@ -1,7 +1,20 @@
-<form id="sb-server-logout" method="post" action="{{ route('logout', absolute: false) }}" style="position:fixed;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:50;margin:0">
+<style>
+#sb-server-logout{position:relative;flex:none;margin:0}
+#sb-server-logout[hidden],#sb-server-logout [hidden]{display:none}
+#sb-server-logout button:disabled{opacity:.65;cursor:wait}
+#sb-server-logout [data-logout-error]{position:absolute;top:calc(100% + 8px);right:0;z-index:60;width:min(240px,80vw);margin:0;padding:10px 12px;border:1px solid var(--stroke,#715d78);border-radius:10px;background:var(--panel2,#291a2e);color:var(--text,#fff6fc);font-size:.875rem;white-space:normal}
+@media(max-width:410px){
+  html[data-sb-closed-app] .top .brand-mobile .sb-logo-lockup .sb-mobile-logo{width:min(110px,28vw);max-width:min(110px,28vw)}
+}
+</style>
+<form id="sb-server-logout" method="post" action="{{ route('logout', absolute: false) }}" hidden>
   @csrf
-  <p data-logout-error role="alert" hidden style="padding:8px;color:#fff6fc;background:#291a2e"></p>
-  <button type="submit" style="min-height:44px;padding:8px 14px;border:1px solid #b46b9e;border-radius:12px;color:#fff6fc;background:#291a2e;cursor:pointer">Выйти</button>
+  <button type="submit" class="sb-notice-bell" title="Выйти" aria-label="Выйти">
+    <span class="sb-notice-bell-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 17l5-5-5-5m5 5H9m0-8H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/></svg>
+    </span>
+  </button>
+  <p data-logout-error role="alert" hidden></p>
 </form>
 <script>
 (() => {
@@ -10,13 +23,28 @@
   const notice = form.querySelector('[data-logout-error]');
   let submitting = false;
 
+  function mountLogout() {
+    const profile = document.querySelector('.top .top-right > .account-shortcut');
+    if (!profile) return;
+    if (profile.nextElementSibling !== form) profile.after(form);
+    form.hidden = false;
+  }
+
+  document.documentElement.dataset.sbClosedApp = '';
+  window.addEventListener('sunoboom:shell-rendered', mountLogout);
+  document.addEventListener('DOMContentLoaded', mountLogout, { once: true });
+  const app = document.getElementById('app');
+  // Also remount if the legacy renderer replaces the header.
+  if (app) new MutationObserver(mountLogout).observe(app, { childList: true, subtree: true });
+  mountLogout();
+
   form.addEventListener('submit', async event => {
     event.preventDefault();
     event.stopPropagation();
     if (submitting) return;
     submitting = true;
     button.disabled = true;
-    button.textContent = 'Выход…';
+    button.setAttribute('aria-busy', 'true');
     notice.hidden = true;
     try {
       const response = await fetch(form.action, {
@@ -43,7 +71,7 @@
     notice.hidden = false;
     submitting = false;
     button.disabled = false;
-    button.textContent = 'Выйти';
+    button.removeAttribute('aria-busy');
   });
 
   window.addEventListener('pageshow', event => {

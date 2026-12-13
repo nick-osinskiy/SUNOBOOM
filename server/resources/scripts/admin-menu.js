@@ -204,35 +204,45 @@
   }
   mountAdminMenu();
 
-document.addEventListener('click', (event) => {
-  const target = event.target.closest('button');
-  if (!target) return;
-  if (target.hasAttribute('data-close-decision')) {
-    const section = target.closest('.decision-form');
-    const controls = [...section.closest('.entry').querySelectorAll('button[aria-controls]')];
-    const opener = controls.find(button => button.getAttribute('aria-expanded') === 'true');
-    section.hidden = true;
-    section.querySelector('form').reset();
-    section.querySelector('textarea').value = '';
-    controls.forEach(button => button.setAttribute('aria-expanded', 'false'));
-    (opener || controls[0])?.focus();
-    return;
-  }
+  document.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    const entry = button?.closest('[data-request-entry]');
+    if (!entry) return;
+    const controls = [...entry.querySelectorAll('button[aria-controls]')];
+    const panels = [...entry.querySelectorAll('.sb-request-expanded .decision-form')];
+    const row = entry.querySelector('.sb-request-expanded');
+    const opener = controls.find(control => control.getAttribute('aria-expanded') === 'true');
+    const close = button.hasAttribute('data-close-decision');
+    if (!close && !controls.includes(button)) return;
 
-  if (!target.hasAttribute('data-revise') && !target.dataset.decision) return;
-  const section = document.getElementById(target.getAttribute('aria-controls'));
-  const outcome = section.querySelector('[name="decision"]');
-  if (target.hasAttribute('data-revise')) {
-    if (section.hidden && !outcome.value && outcome.options.length === 2) outcome.selectedIndex = 1;
-  } else {
-    if (outcome.value && outcome.value !== target.dataset.decision) section.querySelector('textarea').value = '';
-    outcome.value = target.dataset.decision;
-    section.querySelector('h2').textContent = outcome.value === 'approved' ? 'Одобрить заявку' : 'Отклонить заявку';
-  }
-  section.closest('.entry').querySelectorAll('button[aria-controls]').forEach(button => {
-    button.setAttribute('aria-expanded', String(button === target));
+    const panel = close ? button.closest('.decision-form') : document.getElementById(button.getAttribute('aria-controls'));
+    if (!panel || !panels.includes(panel)) return;
+    const open = !close && button !== opener;
+
+    // Reset an unfinished form when navigating away from it.
+    for (const section of panels) {
+      if (!section.hidden) {
+        section.querySelector('form')?.reset();
+        const reason = section.querySelector('textarea');
+        if (reason) reason.value = '';
+      }
+    }
+    controls.forEach(control => control.setAttribute('aria-expanded', String(open && control === button)));
+    panels.forEach(section => { section.hidden = !open || section !== panel; });
+    row.hidden = !open;
+    if (!open) {
+      (opener || button).focus();
+      return;
+    }
+
+    const outcome = panel.querySelector('[name="decision"]');
+    if (button.dataset.decision && outcome) {
+      outcome.value = button.dataset.decision;
+      panel.querySelector('h2').textContent = outcome.value === 'approved' ? 'Одобрить заявку' : 'Отклонить заявку';
+    } else if (outcome?.tagName === 'SELECT' && outcome.options.length === 2) {
+      outcome.selectedIndex = 1;
+    }
+    (outcome?.tagName === 'SELECT' && !outcome.value ? outcome
+      : panel.querySelector('textarea, h2[tabindex]'))?.focus();
   });
-  section.hidden = false;
-  (outcome.tagName === 'SELECT' && !outcome.value ? outcome : section.querySelector('textarea')).focus();
-});
 })();
