@@ -50,6 +50,27 @@ try {
   assert.equal(await profile.evaluate(button => button.nextElementSibling?.id), 'sb-server-logout');
   const iconBox = await logout.boundingBox();
   assert.ok(iconBox && iconBox.x >= 0 && iconBox.x + iconBox.width <= 390);
+  const footerVersion = tab.getByRole('button', { name: /^Версия SUNOBOOM .*историю обновлений/ });
+  const checkVersion = async (position) => {
+    await footerVersion.waitFor();
+    const number = await footerVersion.textContent();
+    assert.match(number, /^v\d+(?:\.\d+)+$/);
+    assert.ok((await tab.title()).startsWith('SUNOBOOM ' + number.slice(1)));
+    assert.equal(await tab.locator('.side-bottom:visible').count(), 0);
+    assert.equal(await tab.locator('.top .sb-version-trigger:visible').count(), 0);
+    assert.equal(await footerVersion.evaluate((button, selector) => !!button.closest(selector), position), true);
+  };
+  await checkVersion('main.main');
+  await tab.setViewportSize({ width: 1280, height: 900 });
+  await checkVersion('aside.side');
+  await footerVersion.click();
+  const history = tab.getByRole('dialog', { name: /История версий/i });
+  await history.waitFor();
+  await history.getByRole('button', { name: /Закрыть историю версий/i }).click();
+  await tab.locator('aside [data-nav="catalog"]').click();
+  await checkVersion('aside.side');
+  await tab.setViewportSize({ width: 390, height: 844 });
+  await checkVersion('main.main');
   await tab.route(origin + '/logout', route => route.fulfill({ status: 503 }));
   await logout.click();
   await tab.getByRole('alert').filter({ hasText: 'Выход не подтверждён' }).waitFor();
