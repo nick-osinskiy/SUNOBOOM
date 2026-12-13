@@ -1,4 +1,5 @@
 .sb-lyrics-import-entry{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sb-lyrics-ideas-entry{margin:0 0 16px}
 .sb-lyrics-studio{margin:14px 0 0;min-width:0}
 .sb-lyrics-studio summary,#sb-lyrics-import summary{cursor:pointer;color:var(--text);font-weight:700}
 .sb-lyrics-studio textarea{resize:vertical;width:100%;margin:6px 0}

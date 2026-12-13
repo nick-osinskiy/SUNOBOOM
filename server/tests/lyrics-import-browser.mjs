@@ -13,8 +13,27 @@ try{
  await page.getByLabel('Пароль').fill(process.env.SUNOBOOM_TEST_PASSWORD);
  await page.getByRole('button',{name:'Войти',exact:true}).click();
  await page.waitForURL(url=>/^\/SUNOBOOM\/?$/.test(url.pathname));
- await page.goto(origin+'/SUNOBOOM/#/account/myideas');
  await page.waitForFunction(()=>window.SUNOBOOM_SHELL?.active);
+ const loaded=await page.evaluate(()=>{
+  const expected=document.querySelector('link[data-sb-vue-entry]').href;
+  const bundles=performance.getEntriesByType('resource').map(entry=>entry.name).filter(url=>url.includes('/dist/vue/sunoboom-vue.js?'));
+  return {expected,bundles:[...new Set(bundles)]};
+ });
+ assert.deepEqual(loaded.bundles,[loaded.expected]);
+ await page.setViewportSize({width:1280,height:900});
+ await page.locator('aside [data-nav="ideas"]').click();
+ await page.waitForURL(/#\/ideas$/);
+ const front=page.getByRole('button',{name:'Импорт текста',exact:true});
+ await front.click();
+ const dialog=page.getByRole('dialog',{name:'Импорт текста песни',exact:true});
+ await dialog.getByLabel('Название песни').fill('С главной страницы идей');
+ await dialog.getByLabel('Lyrics с тегами').fill('[Verse]\nВход работает.');
+ await dialog.getByRole('button',{name:'Сохранить в «Мои идеи»'}).click();
+ await dialog.waitFor({state:'hidden'});
+ await page.getByRole('button',{name:'Открыть «Мои идеи»',exact:true}).click();
+ await page.waitForURL(/#\/account\/myideas$/);
+ await page.getByRole('heading',{name:'С главной страницы идей',exact:true}).waitFor();
+ await page.setViewportSize({width:390,height:844});
  const editor=page.locator('#custom-idea-title');
  await editor.fill('Несохранённый черновик');
  const trigger=page.getByRole('button',{name:'Импорт текста',exact:true});
