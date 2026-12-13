@@ -9,12 +9,13 @@
 <style>@include('access-style')</style>
 </head>
 <body>
-<main class="wide">
+<main class="wide" data-sb-help-standalone data-sb-help-admin-topic="{{ $showHistory ? 'history' : (($showApproved || $managingUsers) ? 'approved' : 'requests') }}">
   @include('admin-navigation', ['activeSection' => 'requests'])
   <h1>{{ $showHistory ? 'История заявок' : ($showApproved ? 'Одобренные пользователи' : ($managingUsers ? 'Пользователи' : 'Заявки на доступ')) }}</h1>
   @include('admin-users-nav')
   @include($showHistory ? 'admin-access-history' : ($showApproved ? 'admin-approved-users' : ($managingUsers ? 'admin-grant-role' : 'admin-requests-card')))
 </main>
 <script defer src="{{ route('admin.main-menu-script', absolute: false) }}"></script>
+@include('workspace-help')
 </body>
 </html>

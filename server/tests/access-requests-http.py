@@ -103,7 +103,10 @@ assert application_password not in inbox and other_password not in inbox
 assert "&lt;b&gt;Тестовая заявка&lt;/b&gt;" in inbox and "Повторное обращение" not in inbox
 assert 'data-decision="approved"' in inbox and 'data-decision="rejected"' in inbox
 assert 'name="reason"' in inbox and 'Подтвердить и отправить' in inbox
-assert '<section class="decision-form"' in inbox and '<dialog' not in inbox and 'showModal' not in inbox
+# Request decisions remain inline; the separate help dialog lives outside the admin content.
+inbox_main = re.search(r'<main\b[^>]*>(.*?)</main>', inbox, flags=re.S).group(1)
+assert '<section class="decision-form"' in inbox_main and '<dialog' not in inbox_main and 'showModal' not in inbox_main
+assert '<dialog id="sb-workspace-help"' in inbox and 'id="sb-workspace-help-trigger"' in inbox
 entries = {}
 numbers = {}
 for html in re.findall(r'<tbody class="entry" data-request-entry>(.*?)</tbody>', inbox, flags=re.S):

@@ -76,7 +76,7 @@ Route::get('/SUNOBOOM/{asset?}', function (Request $request, ?string $asset = nu
     if ($asset === 'index.html') {
         $html = file_get_contents($file);
         abort_if($html === false, 503);
-        $control = view('logout')->render().view('workspace-version')->render();
+        $control = view('logout')->render().view('workspace-version')->render().view('workspace-help')->render();
         if ($request->user()->is_admin) {
             $control .= '<link rel="stylesheet" href="'.e(route('admin.workspace-style', absolute: false)).'">'
                 .'<script defer src="'.e(route('admin.main-menu-script', absolute: false)).'"></script>';
