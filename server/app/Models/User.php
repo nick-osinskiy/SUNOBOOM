@@ -9,4 +9,5 @@ final class User extends Authenticatable
     public $timestamps = false;
     protected $fillable = ['email', 'password'];
     protected $hidden = ['password'];
+    protected $casts = ['is_admin' => 'boolean'];
 }

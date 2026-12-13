@@ -86,3 +86,5 @@ Route::get('/SUNOBOOM/{asset?}', function (Request $request, ?string $asset = nu
     $response->headers->set('Cache-Control', 'private, no-store');
     return $response;
 })->where('asset', '.*')->middleware('auth');
+
+require __DIR__.'/access.php';

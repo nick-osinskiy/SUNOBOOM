@@ -1,0 +1,27 @@
+  :root{color-scheme:dark;font-family:system-ui,sans-serif;background:#100d17;color:#f9f4ff}
+  *{box-sizing:border-box}
+  body{min-height:100vh;min-height:100svh;margin:0;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 28% 14%,#3a183b 0,transparent 55%),#100d17}
+  main{width:min(100%,420px);padding:clamp(24px,6vw,38px);background:#1c1627;border:1px solid #4b3653;border-radius:24px;box-shadow:0 22px 90px #08050b96}
+  .brand{display:flex;align-items:center;gap:10px;font-size:.94rem;font-weight:800;letter-spacing:.1em}
+  .mark{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:#fa70b0;color:#230c20;letter-spacing:normal;font-size:1.4rem}
+  h1{font-size:clamp(1.65rem,6vw,2.1rem);margin:20px 0 8px;line-height:1.12}
+  p{margin:0 0 24px;color:#cfbed8;line-height:1.45}
+  label{display:block;margin:16px 0 6px;font-weight:650}
+  input,button{width:100%;min-height:48px;border-radius:11px;font:inherit}
+  input{padding:11px 13px;color:inherit;border:1px solid #715d78;background:#15101f;font-size:16px}
+  button{margin-top:22px;border:0;background:#fa70b0;color:#230c20;font-weight:800;cursor:pointer}
+  :focus-visible{outline:3px solid #fa8cc0;outline-offset:3px}
+  [role=alert]{padding:10px 12px;margin:0;background:#3a1830;border:1px solid #a5507c;border-radius:10px;color:#ffd8e8}
+  .secondary{display:block;margin-top:16px;text-align:center;color:#ffc1e1;text-underline-offset:3px}
+  .optional{font-weight:400;color:#cfbed8}
+  textarea{display:block;width:100%;min-height:92px;padding:11px 13px;color:inherit;border:1px solid #715d78;background:#15101f;font:inherit;font-size:16px;border-radius:11px;resize:vertical}
+  .success{margin:16px 0;padding:12px;border:1px solid #5d8970;background:#1b3028;border-radius:10px;color:#e1f6e7}
+  main.wide{width:min(100%,720px)}
+  .admin-bar{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap;margin:18px 0}
+  .admin-bar a,.admin-nav a,.entry a{color:#ffc1e1;text-underline-offset:3px}
+  .admin-bar [aria-current]{font-weight:800}
+  .entry{padding:16px 0;border-top:1px solid #4b3653;overflow-wrap:anywhere}
+  .entry p{margin:8px 0;white-space:pre-wrap}
+  .entry time{display:block;color:#cfbed8;font-size:.9rem;margin-top:4px}
+  .entry button{width:auto;margin-top:6px;padding:8px 12px}
+  .admin-nav{display:flex;gap:18px;flex-wrap:wrap}

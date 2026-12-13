@@ -27,3 +27,15 @@ Artisan::command('sunoboom:user-add {email}', function (): int {
     $this->info('Пользователь создан.');
     return 0;
 })->purpose('Создать пользователя без публичной регистрации');
+
+Artisan::command('sunoboom:admin-grant {email}', function (): int {
+    $user = User::where('email', strtolower(trim($this->argument('email'))))->first();
+    if (! $user) {
+        $this->error('Сначала создай учётную запись командой sunoboom:user-add.');
+        return 1;
+    }
+    $user->is_admin = true;
+    $user->save();
+    $this->info('Администратору открыт список заявок.');
+    return 0;
+})->purpose('Выдать администратору доступ к заявкам');
