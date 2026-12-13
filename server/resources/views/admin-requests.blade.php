@@ -11,8 +11,9 @@
 <body>
 <main class="wide">
   @include('admin-navigation', ['activeSection' => 'requests'])
-  <h1>Заявки на доступ</h1>
-  @include('admin-requests-card')
+  <h1>{{ $managingUsers ? 'Пользователи' : 'Заявки на доступ' }}</h1>
+  @include('admin-users-nav')
+  @include($managingUsers ? 'admin-grant-role' : 'admin-requests-card')
 </main>
 <script defer src="{{ route('admin.main-menu-script', absolute: false) }}"></script>
 </body>

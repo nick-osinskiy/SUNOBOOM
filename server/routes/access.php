@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureAdministrator;
+use App\Models\User;
 use App\Support\AccessRequestFilters;
 use App\Support\AccessRequestNumbers;
 use App\Support\DecisionMail;
@@ -8,6 +9,7 @@ use App\Support\NewAccessRequestMail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
 // This single image is already public in the GitHub Pages version.
@@ -139,6 +141,12 @@ Route::middleware(['auth', EnsureAdministrator::class])->prefix('admin')->group(
 
     Route::get('/access-requests', function (Request $request) {
         $inWorkspace = $request->header('X-Sunoboom-Workspace') === 'admin';
+        $view = $inWorkspace ? 'admin-workspace-requests' : 'admin-requests';
+        $managingUsers = $request->query('section') === 'users';
+        if ($managingUsers) {
+            abort_unless($request->user()->is_owner, 403);
+            return response()->view($view, compact('managingUsers'))->header('Vary', 'X-Sunoboom-Workspace');
+        }
         $status = $request->query('status');
         if ($inWorkspace && $status === 'auto') {
             $hasNew = DB::table('access_requests')->whereNull('reviewed_at')->exists();
@@ -157,10 +165,28 @@ Route::middleware(['auth', EnsureAdministrator::class])->prefix('admin')->group(
             ->whereIn('access_request_id', $entries->getCollection()->pluck('id'))
             ->orderByDesc('id')->get()->groupBy('access_request_id') : collect();
 
-        $view = $inWorkspace ? 'admin-workspace-requests' : 'admin-requests';
-        return response()->view($view, compact('reviewed', 'entries', 'history', 'filters'))
+        return response()->view($view, compact('reviewed', 'entries', 'history', 'filters', 'managingUsers'))
             ->header('Vary', 'X-Sunoboom-Workspace');
     })->name('admin.access-requests');
+
+    Route::post('/users/grant-admin', function (Request $request) {
+        abort_unless($request->user()->is_owner, 403);
+        $data = $request->validate(['email' => ['required', 'string', 'email', 'max:254'], 'confirm' => ['accepted']], [
+            'email.required' => 'Укажи почту существующего аккаунта.',
+            'email.email' => 'Проверь адрес электронной почты.',
+            'confirm.accepted' => 'Подтверди выдачу прав администратора.',
+        ]);
+        $return = to_route('admin.access-requests', ['section' => 'users']);
+        $target = User::query()->where('email', mb_strtolower($data['email']))->first(['id', 'is_admin']);
+        if (! $target) {
+            return $return->withErrors(['email' => 'Аккаунт с такой почтой не найден.'])->withInput(['email' => $data['email']]);
+        }
+        $granted = User::query()->whereKey($target->id)->where('is_admin', false)->update(['is_admin' => true]);
+        if ($granted === 1) {
+            Log::notice('SUNOBOOM administrator role granted', ['owner_id' => $request->user()->id, 'account_id' => $target->id]);
+        }
+        return $return->with('admin_status', $granted === 1 ? 'Права администратора выданы.' : 'У этого пользователя уже есть права администратора.');
+    })->middleware('throttle:8,1,role-grant:')->name('admin.users.grant-admin');
 
     Route::post('/access-requests/{entry}/review', function (Request $request, int $entry) {
         $data = $request->validate([

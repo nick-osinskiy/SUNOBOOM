@@ -254,3 +254,37 @@ for _ in range(1):
     assert code == 200
 assert call(guest, "/access-request", {"_token": csrf, "email": applicant, "password": application_password})[0] == 429
 print("OK: submission, validation, deduplication, CSRF, throttling, admin-only approval and rejection, deletion with confirmation, no automatic account")
+
+roles_url = "/admin/access-requests?section=users"
+grant_url = "/admin/users/grant-admin"
+workspace_headers = {"X-Sunoboom-Workspace": "admin", "Referer": origin + roles_url}
+assert call(member, roles_url)[0] == 403
+assert call(member, grant_url, {
+    "_token": token(call(member, "/SUNOBOOM/")[2]), "email": os.environ["SUNOBOOM_TEST_EMAIL"], "confirm": "1",
+})[0] == 403
+code, _, roles_form = call(admin, roles_url, headers=workspace_headers)
+assert code == 200 and "Пользователи" in roles_form and "Назначить администратора" in roles_form
+assert "data-sb-embedded-admin" in roles_form and applicant not in roles_form
+member_email = os.environ["SUNOBOOM_TEST_EMAIL"]
+assert call(admin, grant_url, {"email": member_email, "confirm": "1"}, workspace_headers)[0] in (403, 419)
+assert "Подтверди выдачу прав" in call(admin, grant_url, {
+    "_token": token(roles_form), "email": member_email,
+}, workspace_headers)[2]
+assert "Аккаунт с такой почтой не найден" in call(admin, grant_url, {
+    "_token": token(roles_form), "email": "nonexistent-admin@example.invalid", "confirm": "1",
+}, workspace_headers)[2]
+assert call(member, "/admin/access-requests")[0] == 403
+code, final_url, granted = call(admin, grant_url, {
+    "_token": token(roles_form), "email": member_email.upper(), "confirm": "1",
+}, workspace_headers)
+assert code == 200 and final_url.endswith(roles_url) and "Права администратора выданы." in granted
+code, _, new_admin_requests = call(member, "/admin/access-requests")
+assert code == 200 and "Заявки на доступ" in new_admin_requests and "Разделы панели администратора" not in new_admin_requests
+assert call(member, roles_url)[0] == 403
+assert call(member, grant_url, {
+    "_token": token(new_admin_requests), "email": "nonexistent-admin@example.invalid", "confirm": "1",
+})[0] == 403
+assert "уже есть права администратора" in call(admin, grant_url, {
+    "_token": token(roles_form), "email": member_email, "confirm": "1",
+}, workspace_headers)[2]
+print("OK: only the owner can grant roles, existing accounts only, CSRF and explicit confirmation")

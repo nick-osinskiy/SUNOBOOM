@@ -43,6 +43,11 @@ final class NewAccessRequestMail
             return $sender;
         }
 
+        $owner = (clone $admins)->where('is_owner', true)->limit(2)->pluck('email');
+        if ($owner->count() === 1) {
+            return $owner->first();
+        }
+
         // Never guess a recipient if there is more than one eligible account.
         $candidates = $admins->limit(2)->pluck('email');
         return $candidates->count() === 1 ? $candidates->first() : null;

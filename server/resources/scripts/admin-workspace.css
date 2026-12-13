@@ -65,3 +65,9 @@ html[data-sb-admin-section] .mobile-nav button.active:not([data-sb-admin-menu]){
 .sb-request-filters button{width:auto;margin:0;cursor:pointer;background:var(--pink,#fa70b0);color:#200e20;font-weight:750}
 .sb-request-filters a{padding:9px 0;color:var(--pink,#ffc1e1)}
 @media(max-width:520px){.sb-request-filters .sb-request-search{flex-basis:100%}}
+
+.sb-grant-role{max-width:540px}
+.sb-grant-role input[type="email"]{box-sizing:border-box;width:100%;padding:8px 10px;min-height:44px;border:1px solid var(--stroke,#715d78);border-radius:8px;color:var(--text,#f9f4ff);background:var(--panel,#15101f);font-size:16px}
+.sb-grant-role .delete-confirm{display:flex;align-items:center;gap:8px;margin:12px 0}
+.sb-grant-role .delete-confirm input{width:18px;height:18px;min-height:0;flex:none}
+.sb-grant-role button{width:auto;min-height:44px;border:0;border-radius:9px;padding:8px 14px;background:var(--pink,#fa70b0);color:#230c20;font:inherit;font-weight:750;cursor:pointer}
