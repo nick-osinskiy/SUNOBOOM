@@ -6,7 +6,155 @@
   const hosts = '[data-sb-vue-sidebar], [data-sb-vue-mobile]';
   const label = 'Панель администратора';
 
+  const inbox = '/admin/access-requests';
+  let workspace;
+  let activePath;
+  let requestId = 0;
+  let submitting = false;
+
+  function inboxUrl(value) {
+    const url = new URL(value, window.location.origin);
+    return url.origin === location.origin && url.pathname === inbox ? url : null;
+  }
+
+  function attachWorkspace() {
+    if (!workspace || workspace.isConnected) return;
+    document.querySelector('main.main [data-sb-vue-page]')?.after(workspace);
+  }
+
+  function setMenuSelection(button) {
+    if (workspace) {
+      button.classList.add('active');
+      button.setAttribute('aria-current', 'page');
+    } else {
+      button.classList.remove('active');
+      button.removeAttribute('aria-current');
+    }
+  }
+
+  function leaveWorkspace() {
+    if (!workspace) return;
+    workspace.remove();
+    workspace = null;
+    submitting = false;
+    requestId++;
+    delete document.documentElement.dataset.sbAdminSection;
+    document.querySelectorAll('[data-sb-admin-menu]').forEach(setMenuSelection);
+  }
+
+  function showWorkspaceError(message, canRetry) {
+    workspace.querySelector('[data-sb-admin-error]')?.remove();
+    const notice = document.createElement('p');
+    notice.dataset.sbAdminError = '';
+    notice.setAttribute('role', 'alert');
+    notice.textContent = message;
+    if (canRetry) {
+      const retry = document.createElement('a');
+      retry.href = inbox;
+      retry.textContent = 'Обновить заявки';
+      notice.append(' ', retry);
+    }
+    workspace.prepend(notice);
+  }
+
+  async function loadWorkspace(url, options = {}) {
+    const thisRequest = ++requestId;
+    workspace.setAttribute('aria-busy', 'true');
+    try {
+      const response = await fetch(url, {
+        ...options,
+        credentials: 'same-origin',
+        headers: { 'X-Sunoboom-Workspace': 'admin' },
+      });
+      if (thisRequest !== requestId || !workspace) return;
+      const finalUrl = inboxUrl(response.url);
+      if (!response.ok || !finalUrl) {
+        showWorkspaceError(response.status === 403 || !finalUrl
+          ? 'Не удалось открыть заявки. Проверь, что ты вошёл как администратор.'
+          : 'Не удалось обновить заявки. Проверь состояние списка перед повторной отправкой.', true);
+        return;
+      }
+      const parsed = new DOMParser().parseFromString(await response.text(), 'text/html');
+      if (thisRequest !== requestId || !workspace) return;
+      const content = parsed.querySelector('[data-sb-embedded-admin]');
+      if (!content) {
+        showWorkspaceError('Не удалось загрузить раздел заявок.', true);
+        return;
+      }
+      activePath = finalUrl;
+      workspace.replaceChildren(document.importNode(content, true));
+      const feedback = workspace.querySelector('[role="status"], [role="alert"]');
+      const focus = feedback || workspace.querySelector('h1');
+      focus?.setAttribute('tabindex', '-1');
+      focus?.focus();
+    } catch {
+      if (thisRequest === requestId && workspace) {
+        showWorkspaceError('Не удалось связаться с сервером. Проверь список перед повтором.', true);
+      }
+    } finally {
+      if (requestId === thisRequest && workspace) workspace.removeAttribute('aria-busy');
+    }
+  }
+
+  function openWorkspace() {
+    if (workspace) {
+      workspace.querySelector('h1')?.focus();
+      return;
+    }
+    const contentHost = document.querySelector('main.main [data-sb-vue-page]');
+    if (!contentHost) {
+      window.location.assign(inbox);
+      return;
+    }
+    workspace = document.createElement('section');
+    workspace.className = 'sb-admin-workspace';
+    workspace.setAttribute('aria-label', label);
+    const loading = document.createElement('p');
+    loading.setAttribute('role', 'status');
+    loading.textContent = 'Загружаю заявки…';
+    workspace.append(loading);
+    contentHost.after(workspace);
+    document.documentElement.dataset.sbAdminSection = '';
+    document.querySelectorAll('[data-sb-admin-menu]').forEach(setMenuSelection);
+    void loadWorkspace(inbox + '?status=auto');
+  }
+
+  document.addEventListener('click', event => {
+    if (!workspace) return;
+    const trigger = event.target.closest('button, a');
+    if (!trigger) return;
+    if (trigger.closest(hosts) && !trigger.hasAttribute('data-sb-admin-menu')) {
+      leaveWorkspace();
+      return;
+    }
+    if (!workspace.contains(trigger) || trigger.tagName !== 'A') return;
+    const url = inboxUrl(trigger.href);
+    if (!url) return;
+    event.preventDefault();
+    if (!submitting) void loadWorkspace(url);
+  }, true);
+
+  document.addEventListener('submit', async event => {
+    const form = event.target;
+    if (!workspace?.contains(form)) return;
+    const action = new URL(form.action, location.origin);
+    if (action.origin !== location.origin || !/^\/admin\/access-requests\/\d+\/(review|revise|resend)$/.test(action.pathname)) return;
+    event.preventDefault();
+    if (submitting) return;
+    const submitter = event.submitter;
+    const payload = new URLSearchParams(new FormData(form));
+    submitting = true;
+    if (submitter) submitter.disabled = true;
+    try {
+      await loadWorkspace(action, { method: 'POST', body: payload, referrer: activePath?.href });
+    } finally {
+      if (submitter) submitter.disabled = false;
+      submitting = false;
+    }
+  });
+
   function mountAdminMenu() {
+    attachWorkspace();
     for (const host of document.querySelectorAll(hosts)) {
       if (host.querySelector('[data-sb-admin-menu]')) continue;
       const mobile = host.hasAttribute('data-sb-vue-mobile');
@@ -39,8 +187,9 @@
       text.textContent = mobile ? 'Админ' : label;
 
       button.append(icon, text);
-      button.addEventListener('click', () => window.location.assign('/admin'));
+      button.addEventListener('click', openWorkspace);
       host.append(button);
+      setMenuSelection(button);
     }
   }
 
@@ -54,4 +203,36 @@
     });
   }
   mountAdminMenu();
+
+document.addEventListener('click', (event) => {
+  const target = event.target.closest('button');
+  if (!target) return;
+  if (target.hasAttribute('data-close-decision')) {
+    const section = target.closest('.decision-form');
+    const controls = [...section.closest('.entry').querySelectorAll('button[aria-controls]')];
+    const opener = controls.find(button => button.getAttribute('aria-expanded') === 'true');
+    section.hidden = true;
+    section.querySelector('form').reset();
+    section.querySelector('textarea').value = '';
+    controls.forEach(button => button.setAttribute('aria-expanded', 'false'));
+    (opener || controls[0])?.focus();
+    return;
+  }
+
+  if (!target.hasAttribute('data-revise') && !target.dataset.decision) return;
+  const section = document.getElementById(target.getAttribute('aria-controls'));
+  const outcome = section.querySelector('[name="decision"]');
+  if (target.hasAttribute('data-revise')) {
+    if (section.hidden && !outcome.value && outcome.options.length === 2) outcome.selectedIndex = 1;
+  } else {
+    if (outcome.value && outcome.value !== target.dataset.decision) section.querySelector('textarea').value = '';
+    outcome.value = target.dataset.decision;
+    section.querySelector('h2').textContent = outcome.value === 'approved' ? 'Одобрить заявку' : 'Отклонить заявку';
+  }
+  section.closest('.entry').querySelectorAll('button[aria-controls]').forEach(button => {
+    button.setAttribute('aria-expanded', String(button === target));
+  });
+  section.hidden = false;
+  (outcome.tagName === 'SELECT' && !outcome.value ? outcome : section.querySelector('textarea')).focus();
+});
 })();

@@ -61,6 +61,17 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
         return $response;
     })->name('admin.main-menu-script');
 
+    Route::get('/workspace.css', function (Request $request) {
+        abort_unless($request->user()->is_admin, 403);
+
+        $response = response()->file(resource_path('scripts/admin-workspace.css'), [
+            'Content-Type' => 'text/css; charset=UTF-8',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+        $response->headers->set('Cache-Control', 'private, no-store');
+        return $response;
+    })->name('admin.workspace-style');
+
     Route::get('/', function (Request $request) {
         abort_unless($request->user()->is_admin, 403);
 
@@ -76,7 +87,14 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
     Route::get('/access-requests', function (Request $request) {
         abort_unless($request->user()->is_admin, 403);
 
-        $reviewed = $request->query('status') === 'reviewed';
+        $inWorkspace = $request->header('X-Sunoboom-Workspace') === 'admin';
+        $status = $request->query('status');
+        if ($inWorkspace && $status === 'auto') {
+            $hasNew = DB::table('access_requests')->whereNull('reviewed_at')->exists();
+            $hasHistory = DB::table('access_requests')->whereNotNull('reviewed_at')->exists();
+            $status = ! $hasNew && $hasHistory ? 'reviewed' : 'new';
+        }
+        $reviewed = $status === 'reviewed';
         $query = DB::table('access_requests');
         $reviewed ? $query->whereNotNull('reviewed_at') : $query->whereNull('reviewed_at');
 
@@ -85,7 +103,9 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
             ->whereIn('access_request_id', $entries->getCollection()->pluck('id'))
             ->orderByDesc('id')->get()->groupBy('access_request_id') : collect();
 
-        return response()->view('admin-requests', compact('reviewed', 'entries', 'history'))->header('Cache-Control', 'private, no-store');
+        $view = $inWorkspace ? 'admin-workspace-requests' : 'admin-requests';
+        return response()->view($view, compact('reviewed', 'entries', 'history'))
+            ->header('Vary', 'X-Sunoboom-Workspace')->header('Cache-Control', 'private, no-store');
     })->name('admin.access-requests');
 
     Route::post('/access-requests/{entry}/review', function (Request $request, int $entry) {

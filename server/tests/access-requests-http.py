@@ -5,7 +5,7 @@ import os
 import re
 from urllib.error import HTTPError
 from urllib.parse import urlencode
-from urllib.request import HTTPCookieProcessor, ProxyHandler, build_opener
+from urllib.request import HTTPCookieProcessor, ProxyHandler, Request, build_opener
 
 origin = os.environ["SUNOBOOM_TEST_URL"].rstrip("/")
 applicant = "candidate-access-test@example.invalid"
@@ -16,9 +16,9 @@ def client():
     return build_opener(ProxyHandler({}), HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
 
-def call(browser, path, values=None):
+def call(browser, path, values=None, headers=None):
     try:
-        result = browser.open(origin + path, urlencode(values).encode() if values is not None else None, timeout=10)
+        result = browser.open(Request(origin + path, urlencode(values).encode() if values is not None else None, headers or {}), timeout=10)
     except HTTPError as error:
         result = error
     with result:
@@ -62,6 +62,8 @@ assert "/SUNOBOOM" in login(member, os.environ["SUNOBOOM_TEST_EMAIL"], os.enviro
 assert call(member, "/admin/access-requests")[0] == 403
 assert call(member, "/admin")[0] == 403
 assert call(member, "/admin/main-menu.js")[0] == 403
+assert call(member, "/admin/workspace.css")[0] == 403
+assert call(member, "/admin/access-requests", headers={"X-Sunoboom-Workspace": "admin"})[0] == 403
 assert "/admin/main-menu.js" not in call(member, "/SUNOBOOM/")[2]
 assert call(member, "/admin/access-requests/1/review", {
     "_token": token(call(member, "/SUNOBOOM/")[2]), "decision": "approved",
@@ -76,7 +78,11 @@ assert applicant not in panel and other_applicant not in panel
 assert 'href="/admin">Панель администратора</a>' not in panel
 assert 'src="/admin/main-menu.js"' in call(admin, "/SUNOBOOM/")[2]
 assert call(admin, "/admin/main-menu.js")[0] == 200
+code, _, embedded = call(admin, "/admin/access-requests?status=auto", headers={"X-Sunoboom-Workspace": "admin"})
+assert code == 200 and "data-sb-embedded-admin" in embedded and "<!doctype" not in embedded.lower()
+assert applicant in embedded and other_applicant in embedded
 code, _, inbox = call(admin, "/admin/access-requests")
+assert "<!doctype html>" in inbox and "data-sb-embedded-admin" not in inbox
 assert code == 200 and inbox.count(f"<p>{applicant}</p>") == 1
 assert "&lt;b&gt;Тестовая заявка&lt;/b&gt;" in inbox and "Повторное обращение" not in inbox
 assert 'data-decision="approved"' in inbox and 'data-decision="rejected"' in inbox
@@ -133,6 +139,9 @@ if mailbox:
     assert "решение по заявке изменено" in deliveries[2]["subject"].lower()
     assert "Освободилось место." in deliveries[2]["body"]
     assert "заменяет предыдущее" in deliveries[2]["body"]
+
+code, _, fallback_history = call(admin, "/admin/access-requests?status=auto", headers={"X-Sunoboom-Workspace": "admin"})
+assert code == 200 and "Освободилось место." in fallback_history
 
 # The 7th valid-CSRF submit from this IP in ten minutes is rejected.
 for _ in range(2):
