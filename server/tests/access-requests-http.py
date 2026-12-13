@@ -1,5 +1,6 @@
 """Run against a disposable SUNOBOOM server with two fresh regular/admin test accounts."""
 import http.cookiejar
+import json
 import os
 import re
 from urllib.error import HTTPError
@@ -65,24 +66,61 @@ assert call(member, "/admin/access-requests/1/review", {
 admin = client()
 assert "/SUNOBOOM" in login(admin, os.environ["SUNOBOOM_ADMIN_EMAIL"], os.environ["SUNOBOOM_ADMIN_PASSWORD"])[1]
 code, _, inbox = call(admin, "/admin/access-requests")
-assert code == 200 and inbox.count(applicant) == 1
+assert code == 200 and inbox.count(f"<p>{applicant}</p>") == 1
 assert "&lt;b&gt;Тестовая заявка&lt;/b&gt;" in inbox and "Повторное обращение" not in inbox
-assert 'value="approved">Одобрить' in inbox and 'value="rejected">Отклонить' in inbox
+assert 'data-decision="approved"' in inbox and 'data-decision="rejected"' in inbox
+assert 'name="reason"' in inbox and 'Подтвердить и отправить' in inbox
 entries = {}
 for html in re.findall(r'<article class="entry">(.*?)</article>', inbox, flags=re.S):
     address = re.search(r'<p>([^<]+@[^<]+)</p>', html).group(1)
     entries[address] = re.search(r'action="(/admin/access-requests/\d+/review)"', html).group(1)
 assert call(admin, entries[applicant], {"decision": "rejected"})[0] in (403, 419)
-code, _, new = call(admin, entries[applicant], {"_token": token(inbox), "decision": "rejected"})
+assert "Укажи причину решения." in call(admin, entries[applicant], {
+    "_token": token(inbox), "decision": "rejected", "reason": " ",
+})[2]
+code, _, new = call(admin, entries[applicant], {"_token": token(inbox), "decision": "rejected", "reason": "Нет свободных мест."})
 assert code == 200 and applicant not in new and "Заявка отклонена. Аккаунт не создан." in new
-code, _, new = call(admin, entries[other_applicant], {"_token": token(new), "decision": "approved"})
+code, _, new = call(admin, entries[other_applicant], {"_token": token(new), "decision": "approved", "reason": "Приглашаем в закрытый тест."})
 assert code == 200 and other_applicant not in new and "Заявка одобрена." in new
 code, _, history = call(admin, "/admin/access-requests?status=reviewed")
-assert code == 200 and history.count(applicant) == 1 and history.count(other_applicant) == 1
+assert code == 200 and history.count(f"<p>{applicant}</p>") == 1 and history.count(f"<p>{other_applicant}</p>") == 1
 assert "Отклонена" in history and "Одобрена" in history
+assert "Нет свободных мест." in history and "Приглашаем в закрытый тест." in history
+mailbox = os.environ.get("SUNOBOOM_TEST_MAILBOX")
+if mailbox:
+    assert history.count("Письмо принято почтовым сервером.") == 2
+    assert "Повторить отправку письма" not in history
+else:
+    assert history.count("Письмо не отправлено: SMTP не настроен.") == 2
+    assert history.count("Повторить отправку письма") == 2
 csrf_admin = token(inbox)
-assert "уже принято решение" in call(admin, entries[applicant], {"_token": csrf_admin, "decision": "approved"})[2]
+assert "уже принято решение" in call(admin, entries[applicant], {"_token": csrf_admin, "decision": "approved", "reason": "Попытка повторного решения."})[2]
 assert "Не удалось войти" in login(guest, other_applicant, "only-for-local-test")[2]
+revision = entries[applicant].replace('/review', '/revise')
+assert call(member, revision, {"_token": token(call(member, "/SUNOBOOM/")[2]),
+                               "version": 1, "decision": "approved", "reason": "Нет прав."})[0] == 403
+code, _, revised = call(admin, revision, {"_token": csrf_admin, "version": 1,
+                                         "decision": "approved", "reason": "Освободилось место."})
+assert code == 200 and "Решение изменено." in revised and "Предыдущие решения" in revised
+assert "Нет свободных мест." in revised and "Освободилось место." in revised
+assert "Решение не изменено" in call(admin, revision, {
+    "_token": csrf_admin, "version": 1, "decision": "rejected", "reason": "Устаревшая вкладка.",
+})[2]
+
+if mailbox:
+    with open(mailbox, encoding="utf-8") as capture:
+        deliveries = [json.loads(line) for line in capture]
+    assert len(deliveries) == 3, deliveries
+    mail_by_to = {entry["to"]: entry for entry in deliveries[:2]}
+    assert "отклонена" in mail_by_to[applicant]["subject"].lower()
+    assert "Нет свободных мест." in mail_by_to[applicant]["body"]
+    assert "одобрена" in mail_by_to[other_applicant]["subject"].lower()
+    assert "Приглашаем в закрытый тест." in mail_by_to[other_applicant]["body"]
+    assert "отдельно сообщит" in mail_by_to[other_applicant]["body"]
+    assert deliveries[2]["to"] == applicant
+    assert "решение по заявке изменено" in deliveries[2]["subject"].lower()
+    assert "Освободилось место." in deliveries[2]["body"]
+    assert "заменяет предыдущее" in deliveries[2]["body"]
 
 # The 7th valid-CSRF submit from this IP in ten minutes is rejected.
 for _ in range(2):

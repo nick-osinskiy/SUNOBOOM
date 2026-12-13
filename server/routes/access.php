@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\DecisionMail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -56,20 +57,30 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
         $query = DB::table('access_requests');
         $reviewed ? $query->whereNotNull('reviewed_at') : $query->whereNull('reviewed_at');
 
-        return response()->view('admin-requests', [
-            'reviewed' => $reviewed,
-            'entries' => $query->latest($reviewed ? 'reviewed_at' : 'created_at')->orderByDesc('id')->simplePaginate(20)->withQueryString(),
-        ])->header('Cache-Control', 'private, no-store');
+        $entries = $query->latest($reviewed ? 'reviewed_at' : 'created_at')->orderByDesc('id')->simplePaginate(20)->withQueryString();
+        $history = $reviewed ? DB::table('access_request_decision_history')
+            ->whereIn('access_request_id', $entries->getCollection()->pluck('id'))
+            ->orderByDesc('id')->get()->groupBy('access_request_id') : collect();
+
+        return response()->view('admin-requests', compact('reviewed', 'entries', 'history'))->header('Cache-Control', 'private, no-store');
     })->name('admin.access-requests');
 
     Route::post('/access-requests/{entry}/review', function (Request $request, int $entry) {
         abort_unless($request->user()->is_admin, 403);
-        $data = $request->validate(['decision' => ['required', 'in:approved,rejected']], [
+        $data = $request->validate([
+            'decision' => ['required', 'in:approved,rejected'],
+            'reason' => ['required', 'string', 'max:1000'],
+        ], [
             'decision.required' => 'Выбери действие: «Одобрить» или «Отклонить».',
             'decision.in' => 'Неизвестное решение.',
+            'reason.required' => 'Укажи причину решения.',
+            'reason.max' => 'Причина должна быть не длиннее 1000 символов.',
         ]);
         $updated = DB::table('access_requests')->where('id', $entry)->whereNull('reviewed_at')->update([
             'decision' => $data['decision'],
+            'decision_reason' => $data['reason'],
+            'decision_version' => 1,
+            'notification_status' => 'pending',
             'reviewed_at' => now(),
             'updated_at' => now(),
         ]);
@@ -81,6 +92,66 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
         $message = $data['decision'] === 'approved'
             ? 'Заявка одобрена. Чтобы выдать доступ, создай аккаунт.'
             : 'Заявка отклонена. Аккаунт не создан.';
-        return to_route('admin.access-requests')->with('admin_status', $message);
+        $status = DecisionMail::send($entry, 1);
+        return to_route('admin.access-requests')->with('admin_status', $message.' '.DecisionMail::statusText($status));
     })->whereNumber('entry')->name('admin.access-requests.review');
+
+    Route::post('/access-requests/{entry}/revise', function (Request $request, int $entry) {
+        abort_unless($request->user()->is_admin, 403);
+        $data = $request->validate([
+            'decision' => ['required', 'in:approved,rejected'],
+            'reason' => ['required', 'string', 'max:1000'],
+            'version' => ['required', 'integer', 'min:0'],
+        ], ['reason.required' => 'Укажи причину нового решения.']);
+        $version = (int) $data['version'];
+        $nextVersion = max(2, $version + 1);
+
+        $updated = DB::transaction(function () use ($entry, $data, $version, $nextVersion): bool {
+            $previous = DB::table('access_requests')->where('id', $entry)->lockForUpdate()->first();
+            abort_unless($previous, 404);
+            if ($previous->reviewed_at === null || (int) $previous->decision_version !== $version
+                || $previous->decision === $data['decision'] || $previous->notification_status === 'sending') {
+                return false;
+            }
+
+            $count = DB::table('access_requests')->where('id', $entry)->where('decision_version', $version)
+                ->where(fn ($query) => $query->whereNull('notification_status')->orWhere('notification_status', '!=', 'sending'))
+                ->update([
+                    'decision' => $data['decision'],
+                    'decision_reason' => $data['reason'],
+                    'decision_version' => $nextVersion,
+                    'notification_status' => 'pending',
+                    'reviewed_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            if ($count !== 1) {
+                return false;
+            }
+
+            DB::table('access_request_decision_history')->insert([
+                'access_request_id' => $entry,
+                'decision' => $previous->decision,
+                'reason' => $previous->decision_reason,
+                'notification_status' => $previous->notification_status,
+                'decided_at' => $previous->reviewed_at,
+            ]);
+            return true;
+        }, 3);
+
+        $history = to_route('admin.access-requests', ['status' => 'reviewed']);
+        if (! $updated) {
+            return $history->with('admin_status', 'Решение не изменено. Обнови страницу и проверь статус заявки.');
+        }
+
+        $status = DecisionMail::send($entry, $nextVersion);
+        return $history->with('admin_status', 'Решение изменено. '.DecisionMail::statusText($status));
+    })->whereNumber('entry')->name('admin.access-requests.revise');
+
+    Route::post('/access-requests/{entry}/resend', function (Request $request, int $entry) {
+        abort_unless($request->user()->is_admin, 403);
+        $data = $request->validate(['version' => ['required', 'integer', 'min:0']]);
+        $status = DecisionMail::send($entry, (int) $data['version']);
+        return to_route('admin.access-requests', ['status' => 'reviewed'])
+            ->with('admin_status', DecisionMail::statusText($status));
+    })->middleware('throttle:6,1')->whereNumber('entry')->name('admin.access-requests.resend');
 });
