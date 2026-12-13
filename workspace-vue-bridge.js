@@ -12,7 +12,7 @@
   register('tree-launch',()=>({kind:'academy-launch',tree:true}));
   register('artist-launch',()=>({kind:'academy-launch',tree:false}));
   register('back',()=>actions([button(workspaceBackLabel(),'workspace-back','btn ghost small')]));
-  register('quick-poetry',()=>({kind:'quick-poetry',...actions([button('Перейти к редактору ↓','jump-poetry','btn ghost small')])}));
+  register('quick-poetry',()=>({kind:'quick-poetry',...actions([button('Импорт текста','import-lyrics','btn primary small'),button('Перейти к редактору ↓','jump-poetry','btn ghost small')])}));
   register('stress-actions',()=>actions([button('Применить к тексту','sb-poetry-stress-apply','btn primary'),button('Скопировать разметку','sb-poetry-stress-copy')]));
   register('poetry-tools',()=>actions([
     button('Разобрать текст песни','sb-poetry-analyze','btn primary'),

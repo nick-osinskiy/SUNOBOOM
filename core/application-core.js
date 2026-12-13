@@ -103,10 +103,19 @@
    'project.save'(p){const item=find('projects',p.id);if(item)item.notes=str(p.notes);return ok(item||null);},
    'project.remove'(p){state.projects=items('projects').filter(x=>x.id!==p.id);return ok(p.id);},
    'idea.save'(p){
-    const title=text(p.title,100),pitch=text(p.pitch,3000),lyrics=str(p.lyrics);
-    if(!title||(!pitch&&!lyrics.trim()))return fail('Нужно название и хотя бы сюжет или текст песни');
-    const info={title,pitch,hook:text(p.hook,240),genre:p.genre,lyrics:lyrics.slice(0,20000),sunoLyrics:str(p.sunoLyrics).slice(0,25000),sunoStyle:str(p.sunoStyle).slice(0,1000)};
+    const title=text(p.title,100),pitch=text(p.pitch,3000),lyrics=str(p.lyrics),sunoLyrics=str(p.sunoLyrics);
+    if(!title||(!pitch&&!lyrics.trim()&&!sunoLyrics.trim()))return fail('Нужно название и хотя бы сюжет или текст песни');
+    const info={title,pitch,hook:text(p.hook,240),genre:p.genre,lyrics:lyrics.slice(0,20000),sunoLyrics:sunoLyrics.slice(0,25000),sunoStyle:str(p.sunoStyle).slice(0,1000)};
     let item=find('manualIdeas',p.id);if(item)Object.assign(item,info);else{item={id:fresh('mi-'),...info,date:date()};(state.manualIdeas||(state.manualIdeas=[])).push(item);}return ok(item);
+   },
+   'idea.importLyrics'(p){
+    const title=str(p.title).trim(),sunoLyrics=str(p.sunoLyrics),lyrics=str(p.lyrics),sunoStyle=str(p.sunoStyle);
+    if(!title||title.length>100)return fail('Укажи название песни до 100 символов.');
+    if(!sunoLyrics.trim()||sunoLyrics.length>25000)return fail('Вставь текст Lyrics: от 1 до 25 000 символов.');
+    if(lyrics.length>20000||sunoStyle.length>1000)return fail('Проверь длину чистого текста и Style.');
+    if(sunoLyrics.includes('\0')||lyrics.includes('\0')||sunoStyle.includes('\0'))return fail('Вставь обычный текст без двоичных данных.');
+    if(!p.genre||getGenre(p.genre)?.id!==p.genre)return fail('Выбери жанр из списка.');
+    return commands['idea.save']({title,genre:p.genre,sunoLyrics,lyrics,sunoStyle});
    },
    'idea.remove'(p){state.manualIdeas=items('manualIdeas').filter(x=>x.id!==p.id);return ok(p.id);},
    'prompt.save'(p){

@@ -125,3 +125,24 @@ test('media repository reports unavailable IDB and remains retryable without tou
  await assert.rejects(repository.get('old:audio'),/Хранилище файлов недоступно/);
  await assert.rejects(repository.get('old:audio'),/Хранилище файлов недоступно/);
 });
+
+test('lyrics import preserves raw tags and whitespace, creates a fresh idea, and never truncates', ()=>{
+ const {app}=setup();
+ const lyric='\n[Verse 1 – soft male vocal]\n  Ве́тер.\n\n[Chorus][harmonies]\nНочь.  ';
+ const a=app.execute('idea.importLyrics',{title:'Один трек',genre:'rock',sunoLyrics:lyric,sunoStyle:' clean vocals '});
+ assert.equal(a.ok,true);
+ assert.equal(a.value.sunoLyrics,lyric);
+ assert.equal(a.value.lyrics,'');
+ assert.equal(a.value.sunoStyle,' clean vocals ');
+ const b=app.execute('idea.importLyrics',{id:a.value.id,title:'Один трек',genre:'rock',sunoLyrics:'[Verse]\nДругая версия'});
+ assert.equal(b.ok,true);
+ assert.notEqual(b.value.id,a.value.id);
+ assert.equal(app.state.manualIdeas[0].sunoLyrics,lyric);
+ for(const invalid of [{sunoLyrics:'  '},{sunoLyrics:'я'.repeat(25001)},{lyrics:'я'.repeat(20001)},{sunoStyle:'x'.repeat(1001)},{sunoLyrics:'[Intro]\0'}]){
+  assert.equal(app.execute('idea.importLyrics',{title:'Тест',genre:'rock',sunoLyrics:lyric,...invalid}).ok,false);
+ }
+ assert.equal(app.state.manualIdeas.length,2);
+ const backup=app.exportBackup();
+ assert.equal(backup.data.manualIdeas[0].sunoLyrics,lyric);
+ assert.equal(app.execute('idea.save',{...a.value,title:'Переименованный'}).ok,true);
+});
