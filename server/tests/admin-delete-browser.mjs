@@ -24,7 +24,7 @@ try {
   await tab.waitForURL(url => /^\/SUNOBOOM\/?$/.test(url.pathname));
   await tab.getByRole('button', { name: 'Панель администратора', exact: true }).click();
   const workspace = tab.locator('[data-sb-embedded-admin]');
-  const query = workspace.getByLabel('Номер заявки или почта');
+  const query = workspace.getByLabel('Поиск по заявкам');
   await query.fill('не найдётся@example.invalid');
   await workspace.getByRole('button', { name: 'Найти', exact: true }).click();
   await workspace.getByText('По этим фильтрам ничего не найдено.').waitFor();
@@ -49,6 +49,16 @@ try {
   const details = card.getByRole('button', { name: 'Подробности заявки' });
   await details.click();
   await card.getByText('Без сообщения').waitFor();
+  const note = card.getByLabel('Заметка администратора');
+  await note.fill('Внутренняя запись');
+  await card.getByRole('button', { name: 'Сохранить заметку' }).click();
+  await workspace.getByRole('status').filter({ hasText: 'Заметка сохранена.' }).waitFor();
+  assert.equal(await note.inputValue(), 'Внутренняя запись');
+  assert.equal(await details.getAttribute('aria-expanded'), 'true');
+  await query.fill('НУТРЕН');
+  await query.press('Enter');
+  await workspace.getByRole('status').filter({ hasText: 'Заметка сохранена.' }).waitFor({ state: 'hidden' });
+  await card.waitFor();
   const remove = card.getByRole('button', { name: 'Удалить заявку', exact: true });
   assert.equal(await remove.getAttribute('title'), 'Удалить заявку');
   await remove.click();
@@ -58,7 +68,7 @@ try {
   await card.getByRole('button', { name: 'Удалить из базы' }).click();
   await workspace.getByRole('status').filter({ hasText: 'Заявка удалена из базы.' }).waitFor();
   assert.equal(await card.count(), 0);
-  assert.equal(await query.inputValue(), number);
+  assert.equal(await query.inputValue(), 'НУТРЕН');
   assert.match(new URL(tab.url()).pathname, /^\/SUNOBOOM\/?$/);
 
   const profile = tab.getByRole('button', { name: 'Открыть личный кабинет' });

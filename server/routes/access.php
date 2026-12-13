@@ -243,6 +243,32 @@ Route::middleware(['auth', EnsureAdministrator::class])->prefix('admin')->group(
         return $history->with('admin_status', 'Решение изменено. '.DecisionMail::statusText($status));
     })->whereNumber('entry')->name('admin.access-requests.revise');
 
+    Route::post('/access-requests/{entry}/note', function (Request $request, int $entry) {
+        $data = $request->validate(['admin_note' => ['present', 'nullable', 'string', 'max:2000']], [
+            'admin_note.max' => 'Заметка должна быть не длиннее 2000 символов.',
+        ]);
+
+        $note = $data['admin_note'];
+        $reviewed = DB::transaction(function () use ($entry, $note): bool {
+            $row = DB::table('access_requests')->where('id', $entry)->lockForUpdate()->first(['reviewed_at']);
+            abort_unless($row, 404);
+
+            // Do not edit the application, its decision, or any email notification.
+            DB::table('access_requests')->where('id', $entry)->update(['admin_note' => $note]);
+            return $row->reviewed_at !== null;
+        }, 3);
+
+        $view = AccessRequestFilters::parameters($request, $reviewed);
+        $page = filter_var($request->query('page'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 2]]);
+        if ($page !== false) {
+            $view['page'] = $page;
+        }
+        return to_route('admin.access-requests', $view)->with([
+            'admin_details_entry' => $entry,
+            'admin_status' => $note === null ? 'Заметка удалена.' : 'Заметка сохранена.',
+        ]);
+    })->whereNumber('entry')->name('admin.access-requests.note');
+
     Route::post('/access-requests/{entry}/delete', function (Request $request, int $entry) {
         $data = $request->validate([
             'confirm' => ['accepted'],

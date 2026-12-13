@@ -147,7 +147,7 @@
     if (!workspace?.contains(form)) return;
     const action = new URL(form.action, location.origin);
     const filtering = form.hasAttribute('data-sb-request-filters') && inboxUrl(action.href);
-    if (!filtering && (action.origin !== location.origin || !/^\/admin\/access-requests\/\d+\/(review|revise|resend|delete)$/.test(action.pathname))) return;
+    if (!filtering && (action.origin !== location.origin || !/^\/admin\/access-requests\/\d+\/(review|revise|resend|delete|note)$/.test(action.pathname))) return;
     event.preventDefault();
     if (submitting) return;
     const submitter = event.submitter;

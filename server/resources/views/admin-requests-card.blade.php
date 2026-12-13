@@ -5,6 +5,7 @@
     $searchOnly = $search === '' ? [] : ['q' => $search];
     $activeTab = $reviewed ? ['status' => 'reviewed'] : [];
     $rowFilters = array_diff_key($filters, ['status' => true]);
+    $noteFilters = $rowFilters + ($entries->currentPage() > 1 ? ['page' => $entries->currentPage()] : []);
   @endphp
   <nav class="admin-bar" aria-label="Статус заявок">
     <a href="{{ route('admin.access-requests', $searchOnly, absolute: false) }}" @if (!$reviewed) aria-current="page" @endif>Новые</a>
@@ -14,8 +15,8 @@
     aria-label="Фильтры заявок" data-sb-request-filters>
     @if ($reviewed) <input type="hidden" name="status" value="reviewed"> @endif
     <div class="sb-request-search">
-      <label for="sb-request-query">Номер заявки или почта</label>
-      <input type="search" id="sb-request-query" name="q" value="{{ $search }}" placeholder="Например, 58327" maxlength="254" spellcheck="false">
+      <label for="sb-request-query">Поиск по заявкам</label>
+      <input type="search" id="sb-request-query" name="q" value="{{ $search }}" placeholder="Номер, почта, текст, причина или заметка" maxlength="254" spellcheck="false">
     </div>
     @if ($reviewed)
       <div>
@@ -52,7 +53,9 @@
         @php
           $isFormOpen = $errors->any() && (string) old('request_entry') === (string) $entry->id;
           $deleting = $isFormOpen && old('tab') !== null;
-          $decisionOpen = $isFormOpen && !$deleting;
+          $noteError = $isFormOpen && $errors->has('admin_note');
+          $detailsOpen = $noteError || (int) session('admin_details_entry') === (int) $entry->id;
+          $decisionOpen = $isFormOpen && !$deleting && !$noteError;
           $deleteId = 'delete-'.$entry->id;
           $decisionId = 'decision-'.$entry->id;
           $detailId = 'request-info-'.$entry->id;
@@ -76,14 +79,14 @@
               @if ($canResend)
                 @include('admin-action-icon', ['icon' => 'mail', 'label' => 'Повторить отправку письма', 'target' => $resendId])
               @endif
-              @include('admin-action-icon', ['icon' => 'details', 'label' => 'Подробности заявки', 'target' => $detailId])
+              @include('admin-action-icon', ['icon' => 'details', 'label' => 'Подробности заявки', 'target' => $detailId, 'expanded' => $detailsOpen])
               @include('admin-action-icon', ['icon' => 'delete', 'label' => 'Удалить заявку', 'target' => $deleteId, 'expanded' => $deleting])
             </div></td>
           </tr>
-          <tr class="sb-request-expanded" @unless ($isFormOpen) hidden @endunless>
+          <tr class="sb-request-expanded" @unless ($isFormOpen || $detailsOpen) hidden @endunless>
             <td colspan="4">
               @include('access-decision-form', ['revising' => $reviewed, 'isFormOpen' => $decisionOpen])
-              <section id="{{ $detailId }}" class="decision-form" hidden>
+              <section id="{{ $detailId }}" class="decision-form" @unless ($detailsOpen) hidden @endunless>
                 <h2 tabindex="-1">Подробности заявки</h2>
                 <p><strong>Подана:</strong> {{ $entry->created_at }} UTC</p>
                 <p><strong>Сообщение:</strong> {{ $entry->message ?: 'Без сообщения' }}</p>
@@ -112,6 +115,14 @@
                     @endforeach
                   </details>
                 @endif
+                <form method="post" action="{{ route('admin.access-requests.note', ['entry' => $entry->id] + $noteFilters, absolute: false) }}">
+                  @csrf
+                  <input type="hidden" name="request_entry" value="{{ $entry->id }}">
+                  <label for="admin-note-{{ $entry->id }}">Заметка администратора</label>
+                  <textarea id="admin-note-{{ $entry->id }}" name="admin_note" rows="3" maxlength="2000" aria-describedby="admin-note-help-{{ $entry->id }}">{{ $noteError ? old('admin_note') : $entry->admin_note }}</textarea>
+                  <p class="reason-help" id="admin-note-help-{{ $entry->id }}">Только для администраторов, в письма не попадает. Чтобы удалить заметку, очисти поле и сохрани.</p>
+                  <div class="entry-actions"><button type="submit">Сохранить заметку</button></div>
+                </form>
               </section>
               @if ($canResend)
                 <section class="decision-form" id="{{ $resendId }}" hidden>

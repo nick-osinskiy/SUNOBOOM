@@ -109,6 +109,30 @@ for query in ["№ " + numbers[applicant], "CANDIDATE-ACCESS"]:
     assert applicant in filtered and other_applicant not in filtered
     assert "Сбросить" in filtered and "data-sb-embedded-admin" in filtered
 assert "По этим фильтрам ничего не найдено." in call(admin, "/admin/access-requests?q=%25")[2]
+def search_requests(term, reviewed=False):
+    return call(admin, "/admin/access-requests?" + urlencode({"q": term, "status": "reviewed" if reviewed else "new"}))[2]
+
+
+searched = search_requests("ЕСТОВ ЯВК")
+assert applicant in searched and other_applicant not in searched
+note_url = entries[applicant].replace("/review", "/note")
+member_token = token(call(member, "/SUNOBOOM/")[2])
+assert call(member, note_url, {"_token": member_token, "admin_note": "Not allowed"})[0] == 403
+assert call(admin, note_url, {"admin_note": "Needs CSRF"})[0] in (403, 419)
+note_text = "Созвон <b>приоритет</b>"
+code, note_redirect, noted = call(admin, note_url + '?' + urlencode({"q": "ТЕСТОВАЯ"}), {
+    "_token": token(inbox), "admin_note": note_text,
+}, {"X-Sunoboom-Workspace": "admin"})
+assert code == 200 and "Заметка сохранена." in noted and "q=" in note_redirect
+assert "Созвон &lt;b&gt;приоритет&lt;/b&gt;" in noted
+assert 'data-sb-embedded-admin' in noted
+searched = search_requests("ИОРИТ ЕСТОВ")
+assert applicant in searched and other_applicant not in searched
+assert applicant in search_requests("ЗВ")
+assert note_text not in call(guest, "/access-request")[2]
+assert "Заметка удалена." in call(admin, note_url, {"_token": token(inbox), "admin_note": ""})[2]
+assert "По этим фильтрам ничего не найдено." in search_requests("СОЗВОН")
+assert "Заметка сохранена." in call(admin, note_url, {"_token": token(inbox), "admin_note": note_text})[2]
 assert call(admin, entries[applicant], {"decision": "rejected"})[0] in (403, 419)
 assert "Укажи причину решения." in call(admin, entries[applicant], {
     "_token": token(inbox), "decision": "rejected", "reason": " ",
@@ -122,6 +146,9 @@ assert code == 200 and history.count(f'<p class="sb-request-email">{applicant}</
 assert all(f"Заявка №{number}" in history for number in numbers.values())
 assert "Отклонена" in history and "Одобрена" in history
 assert "Нет свободных мест." in history and "Приглашаем в закрытый тест." in history
+searched = search_requests("ВОБОД ИОРИТ", reviewed=True)
+assert applicant in searched and other_applicant not in searched
+assert "Созвон &lt;b&gt;приоритет&lt;/b&gt;" in searched
 for decision, expected, hidden in [("approved", other_applicant, applicant), ("rejected", applicant, other_applicant)]:
     filtered = call(admin, "/admin/access-requests?" + urlencode({"status": "reviewed", "outcome": decision}))[2]
     assert expected in filtered and hidden not in filtered
@@ -169,6 +196,7 @@ if mailbox:
     assert "Нет свободных мест." in mail_by_to[applicant]["body"]
     assert "одобрена" in mail_by_to[other_applicant]["subject"].lower()
     assert "Приглашаем в закрытый тест." in mail_by_to[other_applicant]["body"]
+    assert all("приоритет" not in notice["body"] for notice in deliveries)
     approved_body = mail_by_to[other_applicant]["body"]
     assert "активировать аккаунт" in approved_body
     assert f"Номер заявки: {numbers[other_applicant]}" in approved_body
@@ -217,6 +245,8 @@ renumbered_inbox = call(admin, "/admin/access-requests")[2]
 assert "Новая после удаления." in renumbered_inbox
 new_number = re.search(r'Заявка №([1-9][0-9]{4})</strong>', renumbered_inbox).group(1)
 assert new_number not in numbers.values()
+assert "По этим фильтрам ничего не найдено." in search_requests("ПРИОРИТЕТ")
+assert "По этим фильтрам ничего не найдено." in search_requests("ПРИОРИТЕТ", reviewed=True)
 
 # The 7th valid-CSRF submit from this IP in ten minutes is rejected.
 for _ in range(1):
