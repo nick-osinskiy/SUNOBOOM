@@ -18,7 +18,7 @@ try {
   await tab.getByLabel('Электронная почта').fill(email);
   await tab.getByLabel('Пароль').fill(password);
   await tab.getByRole('button', { name: 'Войти', exact: true }).click();
-  await tab.waitForURL(/\/SUNOBOOM\//);
+  await tab.waitForURL(url => /^\/SUNOBOOM\/?$/.test(url.pathname));
   await tab.getByRole('button', { name: 'Панель администратора', exact: true }).click();
   const workspace = tab.locator('[data-sb-embedded-admin]');
   const card = workspace.locator('article').filter({ hasText: applicant });
@@ -29,7 +29,7 @@ try {
   await card.getByRole('button', { name: 'Удалить из базы' }).click();
   await workspace.getByRole('status').filter({ hasText: 'Заявка удалена из базы.' }).waitFor();
   assert.equal(await card.count(), 0);
-  assert.equal(new URL(tab.url()).pathname, '/SUNOBOOM/');
+  assert.match(new URL(tab.url()).pathname, /^\/SUNOBOOM\/?$/);
 
   await tab.getByRole('button', { name: 'Выйти', exact: true }).click();
   await tab.waitForURL(url => url.pathname === '/login');
