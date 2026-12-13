@@ -16,6 +16,10 @@ try {
   await tab.waitForURL(url => /^\/SUNOBOOM\/?$/.test(url.pathname));
   await tab.getByRole('button', { name: 'Панель администратора', exact: true }).click();
   const workspace = tab.locator('[data-sb-embedded-admin]');
+  await workspace.getByRole('link', { name: 'История заявок', exact: true }).click();
+  await workspace.getByRole('heading', { name: 'История заявок', exact: true }).waitFor();
+  await workspace.getByRole('searchbox', { name: 'Поиск по истории заявок' }).waitFor();
+  assert.match(new URL(tab.url()).pathname, /^\/SUNOBOOM\/?$/);
   await workspace.getByRole('link', { name: 'Одобренные пользователи', exact: true }).click();
   await workspace.getByRole('heading', { name: 'Одобренные пользователи', exact: true }).waitFor();
   assert.equal(await workspace.getByRole('link', { name: 'Пользователи', exact: true }).count(), 0);

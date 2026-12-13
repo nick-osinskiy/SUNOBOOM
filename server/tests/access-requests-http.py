@@ -65,6 +65,9 @@ assert "/SUNOBOOM" in login(member, os.environ["SUNOBOOM_TEST_EMAIL"], os.enviro
 assert call(member, "/admin/access-requests")[0] == 403
 assert call(member, "/admin")[0] == 403
 approved_url = "/admin/access-requests?section=approved-users"
+audit_url = "/admin/access-requests?section=history"
+assert call(guest, audit_url)[1].endswith("/login")
+assert call(member, audit_url)[0] == 403
 assert call(guest, approved_url)[1].endswith("/login")
 assert call(member, approved_url)[0] == 403
 assert call(member, "/admin/main-menu.js")[0] == 403
@@ -108,6 +111,10 @@ for html in re.findall(r'<tbody class="entry" data-request-entry>(.*?)</tbody>',
     numbers[address] = re.search(r'Заявка №([1-9][0-9]{4})</strong>', html).group(1)
     entries[address] = re.search(r'action="(/admin/access-requests/\d+/review)"', html).group(1)
 assert len(set(numbers.values())) == 2
+number_query = audit_url + "&" + urlencode({"q": numbers[applicant]})
+events = call(admin, number_query, headers={"X-Sunoboom-Workspace": "admin"})[2]
+assert "data-sb-embedded-admin" in events and 'aria-label="История заявок"' in events
+assert "Подана" in events and applicant in events and other_applicant not in events
 assert 'aria-label="Фильтры заявок"' in inbox
 for query in ["№ " + numbers[applicant], "CANDIDATE-ACCESS"]:
     filtered = call(admin, "/admin/access-requests?" + urlencode({"q": query}),
@@ -186,6 +193,10 @@ code, _, revised = call(admin, revision, {"_token": csrf_admin, "version": 1,
                                          "decision": "approved", "reason": "Освободилось место."})
 assert code == 200 and "Решение изменено." in revised and "Предыдущие решения" in revised
 assert "Нет свободных мест." in revised and "Освободилось место." in revised
+events = call(admin, number_query)[2]
+assert events.index("Пересмотрена: одобрена") < events.index("Предыдущее решение: отклонена") < events.index("Подана")
+assert "Нет свободных мест." in events and "Освободилось место." in events
+assert "Созвон" not in events
 assert "Решение не изменено" in call(admin, revision, {
     "_token": csrf_admin, "version": 1, "decision": "rejected", "reason": "Устаревшая вкладка.",
 })[2]
@@ -279,6 +290,7 @@ renumbered_inbox = call(admin, "/admin/access-requests")[2]
 assert "Новая после удаления." in renumbered_inbox
 new_number = re.search(r'Заявка №([1-9][0-9]{4})</strong>', renumbered_inbox).group(1)
 assert new_number not in numbers.values()
+assert "По этому запросу события не найдены." in call(admin, number_query)[2]
 assert "По этим фильтрам ничего не найдено." in search_requests("ПРИОРИТЕТ")
 assert "По этим фильтрам ничего не найдено." in search_requests("ПРИОРИТЕТ", reviewed=True)
 

@@ -75,3 +75,4 @@ html[data-sb-admin-section] .mobile-nav button.active:not([data-sb-admin-menu]){
 .sb-approved-users tbody > tr{border-top:1px solid var(--stroke,#52405e)}
 .sb-approved-users th[scope="row"]{overflow-wrap:anywhere}
 .sb-approved-users td:nth-child(2){white-space:nowrap}
+.sb-access-history tbody > tr{border-top:1px solid var(--stroke,#52405e)}

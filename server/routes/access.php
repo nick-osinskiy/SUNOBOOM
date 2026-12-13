@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureAdministrator;
 use App\Models\User;
 use App\Support\AccessRequestFilters;
+use App\Support\AccessRequestHistory;
 use App\Support\AccessRequestNumbers;
 use App\Support\DecisionMail;
 use App\Support\NewAccessRequestMail;
@@ -144,6 +145,13 @@ Route::middleware(['auth', EnsureAdministrator::class])->prefix('admin')->group(
         $view = $inWorkspace ? 'admin-workspace-requests' : 'admin-requests';
         $managingUsers = $request->query('section') === 'users';
         $showApproved = $request->query('section') === 'approved-users';
+        $showHistory = $request->query('section') === 'history';
+        if ($showHistory) {
+            $historyFilters = AccessRequestFilters::parameters($request, false);
+            $events = AccessRequestHistory::page($historyFilters);
+            return response()->view($view, compact('managingUsers', 'showApproved', 'showHistory', 'events', 'historyFilters'))
+                ->header('Vary', 'X-Sunoboom-Workspace');
+        }
         if ($showApproved) {
             $approvedFilters = AccessRequestFilters::parameters($request, false);
             $query = DB::table('access_requests')->where('decision', 'approved')->whereNotNull('reviewed_at');
@@ -154,11 +162,11 @@ Route::middleware(['auth', EnsureAdministrator::class])->prefix('admin')->group(
                 ->selectRaw('CASE WHEN requested_password_hash IS NULL THEN 0 ELSE 1 END AS can_activate')
                 ->orderByDesc('reviewed_at')->orderByDesc('id')->paginate(20)
                 ->appends(['section' => 'approved-users'] + $approvedFilters);
-            return response()->view($view, compact('managingUsers', 'showApproved', 'approvedUsers', 'approvedFilters'))
+            return response()->view($view, compact('managingUsers', 'showApproved', 'showHistory', 'approvedUsers', 'approvedFilters'))
                 ->header('Vary', 'X-Sunoboom-Workspace');
         }
         if ($managingUsers) {
-            return response()->view($view, compact('managingUsers', 'showApproved'))->header('Vary', 'X-Sunoboom-Workspace');
+            return response()->view($view, compact('managingUsers', 'showApproved', 'showHistory'))->header('Vary', 'X-Sunoboom-Workspace');
         }
         $status = $request->query('status');
         if ($inWorkspace && $status === 'auto') {
@@ -178,7 +186,7 @@ Route::middleware(['auth', EnsureAdministrator::class])->prefix('admin')->group(
             ->whereIn('access_request_id', $entries->getCollection()->pluck('id'))
             ->orderByDesc('id')->get()->groupBy('access_request_id') : collect();
 
-        return response()->view($view, compact('reviewed', 'entries', 'history', 'filters', 'managingUsers', 'showApproved'))
+        return response()->view($view, compact('reviewed', 'entries', 'history', 'filters', 'managingUsers', 'showApproved', 'showHistory'))
             ->header('Vary', 'X-Sunoboom-Workspace');
     })->name('admin.access-requests');
 
