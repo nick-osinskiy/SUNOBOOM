@@ -13,6 +13,7 @@
 <main>
   @include('access-brand')
   <h1>Вход в лабораторию</h1>
+  @if (session('access_activated')) <p class="success" role="status">Аккаунт активирован. Войди с почтой и паролем.</p> @endif
   <p>Для участников SUNOBOOM. Доступ выдаёт администратор.</p>
   @if (isset($message) || $errors->any())
     <p id="login-error" role="alert">{{ $message ?? $errors->first() }}</p>

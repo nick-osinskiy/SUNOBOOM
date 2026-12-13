@@ -20,7 +20,11 @@
             <label for="reason-{{ $entry->id }}">Причина решения</label>
             <textarea id="reason-{{ $entry->id }}" name="reason" rows="4" maxlength="1000" required aria-describedby="reason-help-{{ $entry->id }}">{{ $isFormOpen ? old('reason') : '' }}</textarea>
             <p class="reason-help" id="reason-help-{{ $entry->id }}">Причина войдёт в письмо без правок. Не указывай пароль и другие секреты.</p>
-            @if ($revising) <p class="reason-help">Пересмотр сам не блокирует и не создаёт аккаунт.</p> @endif
+            @if ($entry->requested_password_hash !== null)
+              <p class="reason-help">При одобрении заявитель получит ссылку для активации. Существующий аккаунт не изменится.</p>
+            @elseif ($revising)
+              <p class="reason-help">Пересмотр сам не блокирует и не создаёт аккаунт.</p>
+            @endif
             <div class="entry-actions">
               <button type="submit">Подтвердить и отправить</button>
               <button type="button" class="reject" data-close-decision>Отмена</button>

@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\URL;
 
 final class DecisionMail
 {
@@ -40,8 +41,16 @@ final class DecisionMail
         }
         $body = ($approved ? 'Твоя заявка на доступ к SUNOBOOM одобрена.' : 'Твоя заявка на доступ к SUNOBOOM отклонена.')
             .($version > 1 ? ' Это решение заменяет предыдущее.' : '')
-            ."\n\nПричина: ".$row->decision_reason
-            .($approved ? "\n\nАдминистратор отдельно сообщит, как войти." : '');
+            ."\n\nПричина: ".$row->decision_reason;
+        if ($approved && $row->requested_password_hash !== null) {
+            $link = rtrim((string) config('app.url'), '/').URL::temporarySignedRoute('access.activate', now()->addDays(7), [
+                'entry' => $id, 'version' => $version,
+            ], absolute: false);
+            $body .= "\n\nЧтобы активировать аккаунт, открой ссылку в течение 7 дней и введи пароль из заявки:"
+                ."\n".$link."\n\nЕсли ты не подавал заявку, проигнорируй это письмо.";
+        } elseif ($approved) {
+            $body .= "\n\nАдминистратор отдельно сообщит, как войти.";
+        }
         $status = AccessMailTransport::send($row->email, $subject, $body, $id, 'decision');
         DB::table('access_requests')->where('id', $id)->where('decision_version', $version)->update(['notification_status' => $status]);
 

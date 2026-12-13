@@ -12,9 +12,9 @@
   @include('access-brand')
   <h1>Запросить доступ</h1>
   @if (session('access_request_sent'))
-    <p class="success" role="status">Заявка отправлена. Если администратор одобрит доступ, он свяжется с тобой по указанной почте.</p>
+    <p class="success" role="status">Заявка отправлена. Если администратор её одобрит, на почту придёт письмо с активацией.</p>
   @else
-    <p>Администратор увидит заявку. Отправка не создаёт аккаунт.</p>
+    <p>Аккаунт активируется после одобрения заявки и подтверждения по почте.</p>
     @if ($errors->any())
       <p role="alert">{{ $errors->first() }}</p>
     @endif
@@ -22,8 +22,9 @@
       @csrf
       <label for="email">Электронная почта</label>
       <input id="email" name="email" type="email" value="{{ old('email') }}" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required>
-      <label for="name">Имя <span class="optional">(необязательно)</span></label>
-      <input id="name" name="name" value="{{ old('name') }}" autocomplete="name" maxlength="100">
+      <label for="password">Пароль</label>
+      <input id="password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="72" aria-describedby="password-hint" required>
+      <p id="password-hint" class="optional">От 12 символов. Этот пароль понадобится для активации и входа.</p>
       <label for="message">Сообщение <span class="optional">(необязательно)</span></label>
       <textarea id="message" name="message" maxlength="500" rows="3">{{ old('message') }}</textarea>
       <button type="submit">Отправить заявку</button>

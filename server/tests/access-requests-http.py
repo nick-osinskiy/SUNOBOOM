@@ -4,12 +4,14 @@ import json
 import os
 import re
 from urllib.error import HTTPError
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPCookieProcessor, ProxyHandler, Request, build_opener
 
 origin = os.environ["SUNOBOOM_TEST_URL"].rstrip("/")
 applicant = "candidate-access-test@example.invalid"
 other_applicant = "other-access-test@example.invalid"
+application_password = "demo-Applicant-924!"
+other_password = "demo-Other-938!"
 
 
 def client():
@@ -41,21 +43,21 @@ assert call(guest, "/admin")[1].endswith("/login")
 assert call(guest, "/register")[0] == 404
 assert call(guest, "/access-request", {"email": applicant})[0] in (403, 419)
 form = call(guest, "/access-request")[2]
-assert "Отправить заявку" in form and 'name="password"' not in form
+assert "Отправить заявку" in form and 'name="password" type="password"' in form and 'name="name"' not in form
 csrf = token(form)
 assert "Проверь адрес электронной почты." in call(guest, "/access-request", {
     "_token": csrf, "email": "badaddress",
 })[2]
 assert "Заявка отправлена" in call(guest, "/access-request", {
-    "_token": csrf, "email": applicant, "name": "Кандидат", "message": "<b>Тестовая заявка</b>",
+    "_token": csrf, "email": applicant, "password": application_password, "message": "<b>Тестовая заявка</b>",
 })[2]
 assert "Заявка отправлена" in call(guest, "/access-request", {
-    "_token": csrf, "email": applicant.upper(), "message": "Повторное обращение",
+    "_token": csrf, "email": applicant.upper(), "password": "duplicate-Does-Not-Replace", "message": "Повторное обращение",
 })[2]
 assert "Заявка отправлена" in call(guest, "/access-request", {
-    "_token": csrf, "email": other_applicant, "name": "Второй кандидат",
+    "_token": csrf, "email": other_applicant, "password": other_password,
 })[2]
-assert "Не удалось войти" in login(guest, applicant, "only-for-local-test")[2]
+assert "Не удалось войти" in login(guest, applicant, application_password)[2]
 
 member = client()
 assert "/SUNOBOOM" in login(member, os.environ["SUNOBOOM_TEST_EMAIL"], os.environ["SUNOBOOM_TEST_PASSWORD"])[1]
@@ -85,6 +87,7 @@ assert '<table class="sb-request-table"' in embedded and 'title="Удалить 
 code, _, inbox = call(admin, "/admin/access-requests")
 assert "<!doctype html>" in inbox and "data-sb-embedded-admin" not in inbox
 assert code == 200 and inbox.count(f'<p class="sb-request-email">{applicant}</p>') == 1
+assert application_password not in inbox and other_password not in inbox
 assert "&lt;b&gt;Тестовая заявка&lt;/b&gt;" in inbox and "Повторное обращение" not in inbox
 assert 'data-decision="approved"' in inbox and 'data-decision="rejected"' in inbox
 assert 'name="reason"' in inbox and 'Подтвердить и отправить' in inbox
@@ -114,7 +117,7 @@ else:
     assert history.count('title="Повторить отправку письма"') == 2
 csrf_admin = token(inbox)
 assert "уже принято решение" in call(admin, entries[applicant], {"_token": csrf_admin, "decision": "approved", "reason": "Попытка повторного решения."})[2]
-assert "Не удалось войти" in login(guest, other_applicant, "only-for-local-test")[2]
+assert "Не удалось войти" in login(guest, other_applicant, other_password)[2]
 revision = entries[applicant].replace('/review', '/revise')
 assert call(member, revision, {"_token": token(call(member, "/SUNOBOOM/")[2]),
                                "version": 1, "decision": "approved", "reason": "Нет прав."})[0] == 403
@@ -147,7 +150,23 @@ if mailbox:
     assert "Нет свободных мест." in mail_by_to[applicant]["body"]
     assert "одобрена" in mail_by_to[other_applicant]["subject"].lower()
     assert "Приглашаем в закрытый тест." in mail_by_to[other_applicant]["body"]
-    assert "отдельно сообщит" in mail_by_to[other_applicant]["body"]
+    approved_body = mail_by_to[other_applicant]["body"]
+    assert "активировать аккаунт" in approved_body
+    assert not any(secret in notice["body"] or secret in notice["subject"]
+                   for secret in [application_password, other_password] for notice in deliveries)
+    activation = urlsplit(re.search(r"^https?://[^ ]+", approved_body, re.M).group(0).splitlines()[0])
+    path = activation.path + "?" + activation.query
+    assert call(guest, activation.path)[0] == 403
+    code, _, activation_form = call(guest, path)
+    assert code == 200 and "Активировать аккаунт" in activation_form
+    assert call(guest, path, {"password": other_password})[0] in (403, 419)
+    activation_csrf = token(activation_form)
+    assert call(guest, path, {"_token": activation_csrf, "password": "wrong-password-demo"})[0] == 422
+    assert call(guest, path, {"_token": activation_csrf, "password": other_password})[1].endswith("/login")
+    assert call(guest, path)[0] == 404
+    authenticated = client()
+    assert "/SUNOBOOM" in login(authenticated, other_applicant, other_password)[1]
+    assert call(authenticated, "/admin")[0] == 403
     assert decisions[2]["to"] == applicant
     assert "решение по заявке изменено" in decisions[2]["subject"].lower()
     assert "Освободилось место." in decisions[2]["body"]
@@ -173,12 +192,12 @@ assert "data-sb-embedded-admin" in remaining and applicant not in remaining and 
 assert call(admin, revision, {
     "_token": csrf_admin, "version": 2, "decision": "rejected", "reason": "Удалённая заявка.",
 })[0] == 404
-assert call(guest, "/access-request", {"_token": csrf, "email": applicant, "message": "Новая после удаления."})[0] == 200
+assert call(guest, "/access-request", {"_token": csrf, "email": applicant, "password": application_password, "message": "Новая после удаления."})[0] == 200
 assert "Новая после удаления." in call(admin, "/admin/access-requests")[2]
 
 # The 7th valid-CSRF submit from this IP in ten minutes is rejected.
 for _ in range(1):
-    code, _, _ = call(guest, "/access-request", {"_token": csrf, "email": applicant})
+    code, _, _ = call(guest, "/access-request", {"_token": csrf, "email": applicant, "password": application_password})
     assert code == 200
-assert call(guest, "/access-request", {"_token": csrf, "email": applicant})[0] == 429
+assert call(guest, "/access-request", {"_token": csrf, "email": applicant, "password": application_password})[0] == 429
 print("OK: submission, validation, deduplication, CSRF, throttling, admin-only approval and rejection, deletion with confirmation, no automatic account")

@@ -11,9 +11,11 @@ try {
   const tab = await browser.newPage({ viewport: { width, height: 900 }, isMobile: width < 700 });
   const applicant = `admin-delete-browser-${width}@example.invalid`;
   await tab.goto(origin + '/access-request');
-  const csrf = await tab.locator('input[name="_token"]').inputValue();
-  const created = await tab.request.post(origin + '/access-request', { form: { _token: csrf, email: applicant } });
-  assert.equal(created.status(), 200);
+  assert.equal(await tab.locator('input[name="name"]').count(), 0);
+  await tab.getByLabel('Электронная почта').fill(applicant);
+  await tab.getByLabel('Пароль', { exact: true }).fill('demo-Applicant-924!');
+  await tab.getByRole('button', { name: 'Отправить заявку' }).click();
+  await tab.getByRole('status').filter({ hasText: 'Заявка отправлена' }).waitFor();
 
   await tab.goto(origin + '/login');
   await tab.getByLabel('Электронная почта').fill(email);

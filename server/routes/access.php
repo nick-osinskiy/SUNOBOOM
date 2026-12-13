@@ -4,6 +4,7 @@ use App\Support\DecisionMail;
 use App\Support\NewAccessRequestMail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 
 // This single image is already public in the GitHub Pages version.
@@ -28,11 +29,18 @@ Route::post('/access-request', function (Request $request) {
 
     $data = $request->validate([
         'email' => ['required', 'string', 'email', 'max:254'],
-        'name' => ['nullable', 'string', 'max:100'],
+        'password' => ['required', 'string', 'min:12', 'max:72', function (string $attribute, mixed $value, Closure $fail): void {
+            if (is_string($value) && (strlen($value) > 72 || str_contains($value, "\0"))) {
+                $fail('Пароль слишком длинный или содержит недопустимый символ.');
+            }
+        }],
         'message' => ['nullable', 'string', 'max:500'],
     ], [
         'email.required' => 'Укажи почту, по которой с тобой можно связаться.',
         'email.email' => 'Проверь адрес электронной почты.',
+        'password.required' => 'Придумай пароль для входа.',
+        'password.min' => 'Пароль должен содержать не меньше 12 символов.',
+        'password.max' => 'Пароль слишком длинный.',
         'email.max' => 'Адрес почты слишком длинный.',
         'name.max' => 'Имя должно быть не длиннее 100 символов.',
         'message.max' => 'Сообщение должно быть не длиннее 500 символов.',
@@ -42,7 +50,7 @@ Route::post('/access-request', function (Request $request) {
     $email = strtolower($data['email']);
     $created = DB::table('access_requests')->insertOrIgnore([
         'email' => $email,
-        'name' => $data['name'] ?? null,
+        'requested_password_hash' => Hash::make($data['password']),
         'message' => $data['message'] ?? null,
         'created_at' => now(),
         'updated_at' => now(),
@@ -54,6 +62,42 @@ Route::post('/access-request', function (Request $request) {
 
     return to_route('access-request')->with('access_request_sent', true);
 })->middleware('throttle:6,10')->name('access-request.submit');
+
+// The link proves mailbox access; typing the original password also prevents
+// someone who filed a request using another person's address from using it.
+Route::match(['GET', 'POST'], '/activate-access/{entry}/{version}', function (Request $request, int $entry, int $version) {
+    if ($request->user()) {
+        return redirect('/SUNOBOOM/');
+    }
+
+    $eligible = fn () => DB::table('access_requests')->where('id', $entry)
+        ->where('decision_version', $version)->where('decision', 'approved')->whereNotNull('requested_password_hash');
+    $row = $eligible()->first();
+    abort_unless($row, 404, 'Ссылка больше не действует.');
+
+    $render = fn (?string $message = null, int $status = 200) => response()->view('activate-access', compact('message'), $status, [
+        'Cache-Control' => 'private, no-store',
+        'Referrer-Policy' => 'no-referrer',
+    ]);
+    if ($request->isMethod('get')) {
+        return $render();
+    }
+
+    $password = $request->input('password');
+    if (! is_string($password) || strlen($password) > 72 || str_contains($password, "\0") || ! Hash::check($password, $row->requested_password_hash)) {
+        return $render('Пароль не совпадает с паролем из заявки.', 422);
+    }
+
+    $activated = DB::transaction(function () use ($eligible, $row): bool {
+        // Claim this exact approved version only once, and never replace an existing account.
+        if ($eligible()->where('requested_password_hash', $row->requested_password_hash)->update(['requested_password_hash' => null]) !== 1) {
+            return false;
+        }
+        return DB::table('users')->insertOrIgnore(['email' => $row->email, 'password' => $row->requested_password_hash]) === 1;
+    }, 3);
+    // An already-existing account keeps its original password and role.
+    return to_route('login')->with('access_activated', $activated);
+})->whereNumber(['entry', 'version'])->middleware(['signed:relative', 'throttle:12,5,access-activation:'])->name('access.activate');
 
 Route::middleware('auth')->prefix('admin')->group(function (): void {
     Route::get('/main-menu.js', function (Request $request) {
@@ -138,8 +182,9 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
             return to_route('admin.access-requests')->with('admin_status', 'По этой заявке уже принято решение.');
         }
 
+        $usesActivation = DB::table('access_requests')->where('id', $entry)->whereNotNull('requested_password_hash')->exists();
         $message = $data['decision'] === 'approved'
-            ? 'Заявка одобрена. Чтобы выдать доступ, создай аккаунт.'
+            ? ($usesActivation ? 'Заявка одобрена. Аккаунт появится после активации по почте.' : 'Заявка одобрена. Чтобы выдать доступ, создай аккаунт.')
             : 'Заявка отклонена. Аккаунт не создан.';
         $status = DecisionMail::send($entry, 1);
         return to_route('admin.access-requests')->with('admin_status', $message.' '.DecisionMail::statusText($status));
