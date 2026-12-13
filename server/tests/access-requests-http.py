@@ -61,7 +61,8 @@ member = client()
 assert "/SUNOBOOM" in login(member, os.environ["SUNOBOOM_TEST_EMAIL"], os.environ["SUNOBOOM_TEST_PASSWORD"])[1]
 assert call(member, "/admin/access-requests")[0] == 403
 assert call(member, "/admin")[0] == 403
-assert "Панель администратора</a>" not in call(member, "/SUNOBOOM/")[2]
+assert call(member, "/admin/main-menu.js")[0] == 403
+assert "/admin/main-menu.js" not in call(member, "/SUNOBOOM/")[2]
 assert call(member, "/admin/access-requests/1/review", {
     "_token": token(call(member, "/SUNOBOOM/")[2]), "decision": "approved",
 })[0] == 403
@@ -73,7 +74,8 @@ assert code == 200 and "Панель администратора" in panel and 
 assert '<strong>2</strong>' in panel and '<strong>0</strong>' in panel
 assert applicant not in panel and other_applicant not in panel
 assert 'href="/admin">Панель администратора</a>' not in panel
-assert "Панель администратора</a>" in call(admin, "/SUNOBOOM/")[2]
+assert 'src="/admin/main-menu.js"' in call(admin, "/SUNOBOOM/")[2]
+assert call(admin, "/admin/main-menu.js")[0] == 200
 code, _, inbox = call(admin, "/admin/access-requests")
 assert code == 200 and inbox.count(f"<p>{applicant}</p>") == 1
 assert "&lt;b&gt;Тестовая заявка&lt;/b&gt;" in inbox and "Повторное обращение" not in inbox

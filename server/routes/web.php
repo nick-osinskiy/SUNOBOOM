@@ -76,6 +76,9 @@ Route::get('/SUNOBOOM/{asset?}', function (Request $request, ?string $asset = nu
         $html = file_get_contents($file);
         abort_if($html === false, 503);
         $control = view('logout')->render();
+        if ($request->user()->is_admin) {
+            $control .= '<script defer src="'.e(route('admin.main-menu-script', absolute: false)).'"></script>';
+        }
         $scope = substr(hash_hmac('sha256', (string) $request->user()->getAuthIdentifier(), config('app.key')), 0, 32);
         $head = '<base href="/SUNOBOOM/"><script>globalThis.SUNOBOOM_STORAGE_SCOPE="'. $scope .'";</script>';
         $html = preg_replace_callback('~<head(?:\s[^>]*)?>~i', fn ($match) => $match[0].$head, $html, 1);

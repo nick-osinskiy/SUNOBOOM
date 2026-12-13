@@ -50,6 +50,17 @@ Route::post('/access-request', function (Request $request) {
 })->middleware('throttle:6,10')->name('access-request.submit');
 
 Route::middleware('auth')->prefix('admin')->group(function (): void {
+    Route::get('/main-menu.js', function (Request $request) {
+        abort_unless($request->user()->is_admin, 403);
+
+        $response = response()->file(resource_path('scripts/admin-menu.js'), [
+            'Content-Type' => 'text/javascript; charset=UTF-8',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+        $response->headers->set('Cache-Control', 'private, no-store');
+        return $response;
+    })->name('admin.main-menu-script');
+
     Route::get('/', function (Request $request) {
         abort_unless($request->user()->is_admin, 403);
 
