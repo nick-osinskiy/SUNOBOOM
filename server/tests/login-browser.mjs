@@ -63,6 +63,22 @@ try {
     if (process.env.SUNOBOOM_FORM_PREVIEW) {
       await access.screenshot({ path: process.env.SUNOBOOM_FORM_PREVIEW + (hasTouch ? '-mobile.png' : '-desktop.png'), fullPage: true });
     }
+    assert.equal(await access.getByLabel('Пароль').getAttribute('minlength'), '8');
+    assert.match(await access.locator('#password-hint').innerText(), /От 8 символов/);
+    if (!hasTouch) {
+      const form = access.locator('form');
+      const csrf = await form.locator('input[name="_token"]').getAttribute('value');
+      const tooShort = await access.request.post(accessUrl, {
+        headers: { Accept: 'application/json' },
+        form: { _token: csrf, email: 'length-check@example.invalid', password: 'Moon!7z' },
+      });
+      assert.equal(tooShort.status(), 422);
+      assert.match((await tooShort.json()).errors.password[0], /не меньше 8 символов/);
+      await access.getByLabel('Электронная почта').fill('length-check@example.invalid');
+      await access.getByLabel('Пароль').fill('Moon!7zQ');
+      await access.getByRole('button', { name: 'Отправить заявку' }).click();
+      await access.getByRole('status').filter({ hasText: 'Заявка отправлена' }).waitFor();
+    }
     await access.getByRole('link', { name: 'Вернуться ко входу' }).click();
     await access.waitForURL('**/login');
     await access.close();
@@ -95,7 +111,7 @@ try {
   const checkVersion = async (position) => {
     await footerVersion.waitFor();
     const number = await footerVersion.textContent();
-    assert.equal(number, 'v1.18a');
+    assert.equal(number, 'v1.19a');
     assert.ok((await tab.title()).startsWith('SUNOBOOM ' + number.slice(1)));
     assert.equal(await tab.locator('.side-bottom:visible').count(), 0);
     assert.equal(await tab.locator('.top .sb-version-trigger:visible').count(), 0);

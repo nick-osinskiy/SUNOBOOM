@@ -35,7 +35,7 @@ Route::post('/access-request', function (Request $request) {
 
     $data = $request->validate([
         'email' => ['required', 'string', 'email', 'max:254'],
-        'password' => ['required', 'string', 'min:12', 'max:72', function (string $attribute, mixed $value, Closure $fail): void {
+        'password' => ['required', 'string', 'min:8', 'max:72', function (string $attribute, mixed $value, Closure $fail): void {
             if (is_string($value) && (strlen($value) > 72 || str_contains($value, "\0"))) {
                 $fail('Пароль слишком длинный или содержит недопустимый символ.');
             }
@@ -45,7 +45,7 @@ Route::post('/access-request', function (Request $request) {
         'email.required' => 'Укажи почту, по которой с тобой можно связаться.',
         'email.email' => 'Проверь адрес электронной почты.',
         'password.required' => 'Придумай пароль для входа.',
-        'password.min' => 'Пароль должен содержать не меньше 12 символов.',
+        'password.min' => 'Пароль должен содержать не меньше 8 символов.',
         'password.max' => 'Пароль слишком длинный.',
         'email.max' => 'Адрес почты слишком длинный.',
         'name.max' => 'Имя должно быть не длиннее 100 символов.',
