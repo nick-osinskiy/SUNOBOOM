@@ -9,7 +9,7 @@ const secondPassword = process.env.SUNOBOOM_TEST_SECOND_PASSWORD;
 assert(origin && email && password && secondEmail && secondPassword, 'Set SUNOBOOM_TEST_* for two test accounts.');
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 try {
-  const tab = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
+  const tab = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const app = '/SUNOBOOM/';
   const js = app + 'core/application-core.js';
   const get = (path) => tab.request.get(origin + path, { maxRedirects: 0 });
@@ -33,7 +33,11 @@ try {
   const passwordBox = await passwordField.boundingBox();
   const labelBox = await passwordLabel.boundingBox();
   assert.equal(Math.round(labelBox.y - emailBox.y - emailBox.height), 7);
-  assert.ok(emailBox.height >= 48 && passwordBox.height >= 48);
+  const buttonBox = await tab.getByRole('button', { name: 'Войти', exact: true }).boundingBox();
+  assert.equal(emailBox.height, 44);
+  assert.equal(passwordBox.height, 44);
+  assert.equal(Math.round(buttonBox.y - passwordBox.y - passwordBox.height), 40);
+  assert.ok(buttonBox.height >= 48);
   const texturePath = '/assets/login-midnight-fabric.webp';
   const texture = await get(texturePath);
   assert.equal(texture.status(), 200);
@@ -71,7 +75,7 @@ try {
   const checkVersion = async (position) => {
     await footerVersion.waitFor();
     const number = await footerVersion.textContent();
-    assert.equal(number, 'v1.15a');
+    assert.equal(number, 'v1.16a');
     assert.ok((await tab.title()).startsWith('SUNOBOOM ' + number.slice(1)));
     assert.equal(await tab.locator('.side-bottom:visible').count(), 0);
     assert.equal(await tab.locator('.top .sb-version-trigger:visible').count(), 0);
