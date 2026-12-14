@@ -7,6 +7,10 @@ const draft = reactive({ ...props.initial.values });
 
 <template>
   <header class="heading"><h1>Идеи песен <span style="color:#fb7bbd">✦</span></h1><p>Создавай новые истории в генераторе или выбирай готовые идеи из каталога.</p></header>
+  <div class="sb-lyrics-import-entry sb-lyrics-ideas-entry">
+    <button type="button" class="btn primary" data-action="import-lyrics">Импорт текста</button>
+    <button type="button" class="btn ghost" data-action="nav" data-nav="myideas">Открыть «Мои идеи»</button>
+  </div>
   <section class="generator-panel">
     <div class="generator-panel-top"><div><div class="eyebrow">SUNOBOOM · IDEA LAB</div><h2>Создай новую идею <span>✦</span></h2><p>Подбери жанр, тему, настроение и сюжетную подачу. Получи несколько свежих концепций с названием, историей и хуком припева.</p></div><span class="generator-orb">💡</span></div>
     <div class="generator-form">

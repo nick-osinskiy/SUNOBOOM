@@ -1,0 +1,29 @@
+# Ubuntu 24.04: adjust server name, TLS files, PHP-FPM socket and checkout path.
+# Install a certificate before enabling this HTTPS vhost.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name sunoboom.example.com;
+    return 301 https://sunoboom.example.com$request_uri;
+}
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name sunoboom.example.com;
+    ssl_certificate /etc/letsencrypt/live/sunoboom.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/sunoboom.example.com/privkey.pem;
+    root /srv/sunoboom/server/public;
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    client_max_body_size 1m;
+
+    location / { try_files $uri /index.php?$query_string; }
+    location = /index.php {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root/index.php;
+        fastcgi_param HTTPS on;
+        fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+    }
+    location ~ /\. { deny all; }
+    location ~ \.php$ { return 404; }
+}

@@ -1,0 +1,26 @@
+.sb-lyrics-import-entry{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sb-lyrics-ideas-entry{margin:0 0 16px}
+.sb-lyrics-studio{margin:14px 0 0;min-width:0}
+.sb-lyrics-studio summary,#sb-lyrics-import summary{cursor:pointer;color:var(--text);font-weight:700}
+.sb-lyrics-studio textarea{resize:vertical;width:100%;margin:6px 0}
+.sb-lyrics-studio .field{margin-top:10px}
+#sb-lyrics-import{box-sizing:border-box;width:min(690px,calc(100% - 20px));max-height:90vh;max-height:90dvh;margin:auto;padding:0;overflow:auto;overscroll-behavior:contain;border:1px solid var(--stroke);border-radius:18px;background:var(--panel2);color:var(--text);box-shadow:0 24px 78px #0008}
+#sb-lyrics-import::backdrop{background:#080611ad}
+#sb-lyrics-import .sb-li-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;background:var(--panel2);border-bottom:1px solid var(--stroke)}
+#sb-lyrics-import h2,#sb-lyrics-import .sub{margin:0}
+#sb-lyrics-import [data-li-close]{min-height:44px;min-width:44px;font-size:20px}
+#sb-lyrics-import form{padding:16px 20px 20px}
+#sb-lyrics-import .sb-li-intro{margin:0 0 15px;color:var(--muted)}
+#sb-lyrics-import :is(input,select,textarea){width:100%;min-width:0}
+#sb-lyrics-import textarea{resize:vertical}
+#sb-lyrics-import [hidden]{display:none}
+#sb-lyrics-import .sb-li-drop{padding:9px;border:1px dashed var(--stroke);border-radius:12px}
+#sb-lyrics-import .sb-li-drop[data-dragging]{border-color:var(--pink);outline:2px solid var(--pink)}
+#sb-lyrics-import .sb-li-file-row,#sb-lyrics-import .sb-li-actions{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+#sb-lyrics-import .sb-li-file-row{margin-top:8px}
+#sb-lyrics-import [data-li-count]{margin-inline-start:auto}
+#sb-lyrics-import details{padding:10px 0;margin-bottom:12px;border-bottom:1px solid var(--stroke)}
+#sb-lyrics-import details .field{margin-top:10px}
+#sb-lyrics-import .sb-li-actions{justify-content:space-between}
+#sb-lyrics-import [data-li-error]{border-left:3px solid var(--pink);padding-left:10px}
+@media(max-width:520px){#sb-lyrics-import .form-grid{grid-template-columns:1fr}#sb-lyrics-import form,#sb-lyrics-import .sb-li-head{padding-inline:12px}}

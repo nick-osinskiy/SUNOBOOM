@@ -42,7 +42,10 @@ onUnmounted(() => window.removeEventListener('sunoboom:studio-updated', sync));
 
 <template>
   <div class="panel">
-    <h3>Параметры трека</h3>
+    <div class="sb-lyrics-import-entry">
+      <h3>Параметры трека</h3>
+      <button type="button" class="btn ghost small" data-action="import-lyrics">Импорт текста</button>
+    </div>
     <div class="field">
       <label for="b-genre">Жанр</label>
       <select id="b-genre" :value="settings.genre" @change="update('genre', $event.target.value)">
@@ -132,6 +135,20 @@ onUnmounted(() => window.removeEventListener('sunoboom:studio-updated', sync));
       средняя энергия {{ ui.arrangerSummary.averageEnergy }}/5 ·
       {{ ui.arrangerSummary.transitionCount }} переходов.
     </div>
+    <details v-if="snapshot.material" :key="snapshot.material.id" class="sb-lyrics-studio" open>
+      <summary>Свои Lyrics и Style · {{ snapshot.material.title }}</summary>
+      <div v-if="snapshot.material.lyrics" class="field">
+        <label for="sb-imported-studio-lyrics">Lyrics из «Моих идей»</label>
+        <textarea id="sb-imported-studio-lyrics" rows="6" readonly :value="snapshot.material.lyrics"></textarea>
+        <button type="button" class="btn ghost small" data-action="copy-studio-idea-lyrics">Копировать Lyrics</button>
+      </div>
+      <div v-if="snapshot.material.style" class="field">
+        <label for="sb-imported-studio-style">Style из «Моих идей»</label>
+        <textarea id="sb-imported-studio-style" rows="3" readonly :value="snapshot.material.style"></textarea>
+        <button type="button" class="btn ghost small" data-action="copy-studio-idea-style">Копировать свой Style</button>
+      </div>
+      <p class="sub">Материалы хранятся в «Моих идеях» и не перезаписывают параметры конструктора.</p>
+    </details>
     <div class="notice"><strong>Подсказка:</strong> промпт задаёт стиль, а текст песни можно вводить отдельно в Suno. Результат генерации может отличаться от запроса.</div>
     <div class="spacer"></div>
     <div class="info-label">Музыкальный профиль</div>
