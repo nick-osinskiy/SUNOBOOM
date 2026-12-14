@@ -14,6 +14,7 @@ body.login-page main {
   border-color: #42435b;
   box-shadow: 0 22px 85px #03060ec9;
 }
+body.login-page form label[for="password"] { margin-top: 7px; }
 @media (forced-colors: active) {
   body.login-page { background: Canvas; }
 }

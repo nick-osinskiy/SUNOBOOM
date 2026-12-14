@@ -26,6 +26,14 @@ try {
   };
   await tab.goto(origin + app);
   assert.equal(new URL(tab.url()).pathname, '/login');
+  const passwordLabel = tab.locator('label[for="password"]');
+  const emailField = tab.getByLabel('Электронная почта');
+  const passwordField = tab.getByLabel('Пароль');
+  const emailBox = await emailField.boundingBox();
+  const passwordBox = await passwordField.boundingBox();
+  const labelBox = await passwordLabel.boundingBox();
+  assert.equal(Math.round(labelBox.y - emailBox.y - emailBox.height), 7);
+  assert.ok(emailBox.height >= 48 && passwordBox.height >= 48);
   const texturePath = '/assets/login-midnight-fabric.webp';
   const texture = await get(texturePath);
   assert.equal(texture.status(), 200);
@@ -63,7 +71,7 @@ try {
   const checkVersion = async (position) => {
     await footerVersion.waitFor();
     const number = await footerVersion.textContent();
-    assert.equal(number, 'v1.14a');
+    assert.equal(number, 'v1.15a');
     assert.ok((await tab.title()).startsWith('SUNOBOOM ' + number.slice(1)));
     assert.equal(await tab.locator('.side-bottom:visible').count(), 0);
     assert.equal(await tab.locator('.top .sb-version-trigger:visible').count(), 0);
