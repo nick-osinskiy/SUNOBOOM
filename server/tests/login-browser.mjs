@@ -70,12 +70,12 @@ try {
       const csrf = await form.locator('input[name="_token"]').getAttribute('value');
       const tooShort = await access.request.post(accessUrl, {
         headers: { Accept: 'application/json' },
-        form: { _token: csrf, email: 'length-check@example.invalid', password: 'Moon!7z' },
+        form: { _token: csrf, email: 'length-check@example.invalid', password: 'Moonz7z' },
       });
       assert.equal(tooShort.status(), 422);
       assert.match((await tooShort.json()).errors.password[0], /не меньше 8 символов/);
       const f = access.getByLabel('Пароль');
-      for (const password of ['moonzzzz', 'MOONZZZZ']) {
+      for (const password of ['moonzzz1', 'MOONZZZ1', 'MoonZzzz']) {
         await f.fill(password);
         assert.equal(await f.evaluate((input) => input.validity.patternMismatch), true);
         const bad = await access.request.post(accessUrl, {
@@ -83,12 +83,12 @@ try {
           form: { _token: csrf, email: 'length-check@example.invalid', password },
         });
         assert.equal(bad.status(), 422);
-        assert.match((await bad.json()).errors.password[0], /строчную и заглавную буквы/);
+        assert.match((await bad.json()).errors.password[0], /строчная буква, заглавная буква и цифра/);
       }
       await access.getByLabel('Электронная почта').fill('length-check@example.invalid');
-      await f.fill('Moon!zzQ');
+      await f.fill('MoonZzz1');
       assert.equal(await f.evaluate((input) => input.checkValidity()), true);
-      await f.fill('ЛунныйЛуч');
+      await f.fill('ЛунныйЛуч7');
       assert.equal(await f.evaluate((input) => input.checkValidity()), true);
       await access.getByRole('button', { name: 'Отправить заявку' }).click();
       await access.getByRole('status').filter({ hasText: 'Заявка отправлена' }).waitFor();
@@ -125,7 +125,7 @@ try {
   const checkVersion = async (position) => {
     await footerVersion.waitFor();
     const number = await footerVersion.textContent();
-    assert.equal(number, 'v1.21a');
+    assert.equal(number, 'v1.22a');
     assert.ok((await tab.title()).startsWith('SUNOBOOM ' + number.slice(1)));
     assert.equal(await tab.locator('.side-bottom:visible').count(), 0);
     assert.equal(await tab.locator('.top .sb-version-trigger:visible').count(), 0);

@@ -53,7 +53,7 @@ assert "Заявка отправлена" in call(guest, "/access-request", {
     "_token": csrf, "email": applicant, "password": application_password, "message": "<b>Тестовая заявка</b>",
 })[2]
 assert "Заявка отправлена" in call(guest, "/access-request", {
-    "_token": csrf, "email": applicant.upper(), "password": "duplicate-Does-Not-Replace", "message": "Повторное обращение",
+    "_token": csrf, "email": applicant.upper(), "password": "duplicate-Does-Not-Replace7", "message": "Повторное обращение",
 })[2]
 assert "Заявка отправлена" in call(guest, "/access-request", {
     "_token": csrf, "email": other_applicant, "password": other_password,
