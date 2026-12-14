@@ -43,9 +43,8 @@ Route::post('/access-request', function (Request $request) {
             if (is_string($value) && (
                 ! preg_match('/\p{Ll}/u', $value)
                 || ! preg_match('/\p{Lu}/u', $value)
-                || ! preg_match('/[\p{P}\p{S}]/u', $value)
             )) {
-                $fail('Добавь в пароль строчную букву, заглавную букву и спецсимвол, например ! или ?.');
+                $fail('Добавь в пароль строчную и заглавную буквы.');
             }
         }],
         'message' => ['nullable', 'string', 'max:500'],
