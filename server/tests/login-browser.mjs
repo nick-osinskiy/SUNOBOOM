@@ -26,6 +26,15 @@ try {
   };
   await tab.goto(origin + app);
   assert.equal(new URL(tab.url()).pathname, '/login');
+  const texturePath = '/assets/login-midnight-fabric.webp';
+  const texture = await get(texturePath);
+  assert.equal(texture.status(), 200);
+  assert.match(texture.headers()['content-type'], /^image\/webp(?:;|$)/);
+  assert.match(await tab.locator('body').evaluate((body) => getComputedStyle(body).backgroundImage), /login-midnight-fabric\.webp/);
+  const access = await browser.newPage();
+  await access.goto(await tab.getByRole('link', { name: 'Запросить доступ' }).getAttribute('href').then((href) => new URL(href, origin).href));
+  assert.doesNotMatch(await access.locator('body').evaluate((body) => getComputedStyle(body).backgroundImage), /login-midnight-fabric/);
+  await access.close();
   assert.equal(await tab.getByRole('link', { name: /регистр/i }).count(), 0);
   assert.equal((await get('/register')).status(), 404);
   await login(email, 'incorrect-password-test');
@@ -54,7 +63,7 @@ try {
   const checkVersion = async (position) => {
     await footerVersion.waitFor();
     const number = await footerVersion.textContent();
-    assert.equal(number, 'v1.13a');
+    assert.equal(number, 'v1.14a');
     assert.ok((await tab.title()).startsWith('SUNOBOOM ' + number.slice(1)));
     assert.equal(await tab.locator('.side-bottom:visible').count(), 0);
     assert.equal(await tab.locator('.top .sb-version-trigger:visible').count(), 0);

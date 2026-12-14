@@ -7,9 +7,19 @@
 <title>Вход в SUNOBOOM</title>
 <style>
 @include('access-style')
+body.login-page {
+  background: #0b1424 url('/assets/login-midnight-fabric.webp') repeat center top / 960px 960px;
+}
+body.login-page main {
+  border-color: #42435b;
+  box-shadow: 0 22px 85px #03060ec9;
+}
+@media (forced-colors: active) {
+  body.login-page { background: Canvas; }
+}
 </style>
 </head>
-<body>
+<body class="login-page">
 <main>
   @include('access-brand')
   <h1>Вход в лабораторию</h1>
