@@ -7,7 +7,7 @@
 <title>Активировать доступ · SUNOBOOM</title>
 <style>@include('access-style')</style>
 </head>
-<body>
+<body class="access-entry">
 <main>
   @include('access-brand')
   <h1>Активировать доступ</h1>

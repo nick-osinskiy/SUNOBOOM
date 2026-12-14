@@ -65,7 +65,7 @@ body.access-entry form button[type="submit"] { margin-top: 40px; }
 @media (pointer: coarse) {
   body.access-entry form input { min-height: 44px; }
 }
-body.access-entry form label[for="password"] { margin-top: 7px; }
+body.access-entry form input[type="email"] + label[for="password"] { margin-top: 7px; }
 @media (forced-colors: active) {
   body.access-entry { background: Canvas; }
 }
