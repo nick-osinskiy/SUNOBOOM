@@ -53,3 +53,19 @@
   .admin-counts a{display:flex;flex-direction:column;gap:4px;padding:12px;border:1px solid #594565;border-radius:11px;color:#ffc1e1;text-underline-offset:3px}
   .admin-counts strong{color:#f9f4ff;font-size:1.55rem;text-decoration:none}
   .admin-primary{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border-radius:11px;color:#230c20;background:#fa70b0;text-decoration:none;font-weight:800}
+body.access-entry {
+  background: #0b1424 url('/assets/login-midnight-fabric.webp') repeat center top / 960px 960px;
+}
+body.access-entry main {
+  border-color: #42435b;
+  box-shadow: 0 22px 85px #03060ec9;
+}
+body.access-entry form input { min-height: 40px; padding-block: 8px; }
+body.access-entry form button[type="submit"] { margin-top: 40px; }
+@media (pointer: coarse) {
+  body.access-entry form input { min-height: 44px; }
+}
+body.access-entry form label[for="password"] { margin-top: 7px; }
+@media (forced-colors: active) {
+  body.access-entry { background: Canvas; }
+}

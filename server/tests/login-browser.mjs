@@ -43,10 +43,30 @@ try {
   assert.equal(texture.status(), 200);
   assert.match(texture.headers()['content-type'], /^image\/webp(?:;|$)/);
   assert.match(await tab.locator('body').evaluate((body) => getComputedStyle(body).backgroundImage), /login-midnight-fabric\.webp/);
-  const access = await browser.newPage();
-  await access.goto(await tab.getByRole('link', { name: 'Запросить доступ' }).getAttribute('href').then((href) => new URL(href, origin).href));
-  assert.doesNotMatch(await access.locator('body').evaluate((body) => getComputedStyle(body).backgroundImage), /login-midnight-fabric/);
-  await access.close();
+  const accessUrl = new URL(await tab.getByRole('link', { name: 'Запросить доступ' }).getAttribute('href'), origin).href;
+  for (const hasTouch of [false, true]) {
+    const access = await browser.newPage({ viewport: { width: hasTouch ? 320 : 512, height: 742 }, isMobile: hasTouch, hasTouch });
+    await access.goto(accessUrl);
+    await access.getByRole('heading', { name: 'Запросить доступ' }).waitFor();
+    assert.match(await access.locator('body').evaluate((body) => getComputedStyle(body).backgroundImage), /login-midnight-fabric/);
+    const ae = await access.getByLabel('Электронная почта').boundingBox();
+    const ap = await access.getByLabel('Пароль').boundingBox();
+    const pl = await access.locator('label[for="password"]').boundingBox();
+    const am = await access.getByRole('textbox', { name: /Сообщение/ }).boundingBox();
+    const ab = await access.getByRole('button', { name: 'Отправить заявку' }).boundingBox();
+    assert.equal(ae.height, hasTouch ? 44 : 40);
+    assert.equal(ap.height, ae.height);
+    assert.equal(Math.round(pl.y - ae.y - ae.height), 7);
+    assert.ok(am.height >= 92);
+    assert.equal(Math.round(ab.y - am.y - am.height), 40);
+    assert.equal(await access.locator('body').evaluate((body) => body.scrollWidth), hasTouch ? 320 : 512);
+    if (process.env.SUNOBOOM_FORM_PREVIEW) {
+      await access.screenshot({ path: process.env.SUNOBOOM_FORM_PREVIEW + (hasTouch ? '-mobile.png' : '-desktop.png'), fullPage: true });
+    }
+    await access.getByRole('link', { name: 'Вернуться ко входу' }).click();
+    await access.waitForURL('**/login');
+    await access.close();
+  }
   assert.equal(await tab.getByRole('link', { name: /регистр/i }).count(), 0);
   assert.equal((await get('/register')).status(), 404);
   await login(email, 'incorrect-password-test');
@@ -75,7 +95,7 @@ try {
   const checkVersion = async (position) => {
     await footerVersion.waitFor();
     const number = await footerVersion.textContent();
-    assert.equal(number, 'v1.16a');
+    assert.equal(number, 'v1.17a');
     assert.ok((await tab.title()).startsWith('SUNOBOOM ' + number.slice(1)));
     assert.equal(await tab.locator('.side-bottom:visible').count(), 0);
     assert.equal(await tab.locator('.top .sb-version-trigger:visible').count(), 0);
