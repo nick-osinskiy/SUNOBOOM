@@ -23,8 +23,8 @@
       <label for="email">Электронная почта</label>
       <input id="email" name="email" type="email" value="{{ old('email') }}" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required>
       <label for="password">Пароль</label>
-      <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" aria-describedby="password-hint" required>
-      <p id="password-hint" class="optional">От 8 символов. Этот пароль понадобится для активации и входа.</p>
+      <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" pattern="(?=.*\p{Ll})(?=.*\p{Lu})(?=.*[\p{P}\p{S}]).*" title="Добавь строчную букву, заглавную букву и спецсимвол" aria-describedby="password-hint" required>
+      <p id="password-hint" class="optional">От 8 символов: минимум одна строчная буква, одна заглавная и один спецсимвол (например, ! или ?). Этот пароль понадобится для активации и входа.</p>
       <label for="message">Сообщение <span class="optional">(необязательно)</span></label>
       <textarea id="message" name="message" maxlength="500" rows="3">{{ old('message') }}</textarea>
       <button type="submit">Отправить заявку</button>

@@ -35,9 +35,17 @@ Route::post('/access-request', function (Request $request) {
 
     $data = $request->validate([
         'email' => ['required', 'string', 'email', 'max:254'],
-        'password' => ['required', 'string', 'min:8', 'max:72', function (string $attribute, mixed $value, Closure $fail): void {
+        'password' => ['bail', 'required', 'string', 'min:8', 'max:72', function (string $attribute, mixed $value, Closure $fail): void {
             if (is_string($value) && (strlen($value) > 72 || str_contains($value, "\0"))) {
                 $fail('Пароль слишком длинный или содержит недопустимый символ.');
+                return;
+            }
+            if (is_string($value) && (
+                ! preg_match('/\p{Ll}/u', $value)
+                || ! preg_match('/\p{Lu}/u', $value)
+                || ! preg_match('/[\p{P}\p{S}]/u', $value)
+            )) {
+                $fail('Добавь в пароль строчную букву, заглавную букву и спецсимвол, например ! или ?.');
             }
         }],
         'message' => ['nullable', 'string', 'max:500'],
